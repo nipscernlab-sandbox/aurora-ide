@@ -1,8 +1,10 @@
 // O histórico de relatórios do projeto (`aurora report list`), do mais novo
 // para o mais antigo, com a limpeza (`aurora report clean`): o botão da
-// lixeira abre o diálogo de limpar, e o menu de cada relatório o apaga.
+// lixeira abre o diálogo de limpar, e o menu de cada relatório o apaga. O
+// botão do disquete liga e desliga a gravação no projeto (`aurora report on`
+// e `off`); desligada, uma faixa no topo diz isso e liga de novo.
 
-import { GitCompare, RefreshCw, Trash2 } from 'lucide-react';
+import { GitCompare, RefreshCw, Save, SaveOff, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { useT } from '../../i18n';
@@ -12,7 +14,7 @@ import { openDialog } from '../../state/dialogs';
 import { useEditor } from '../../state/editor';
 import { useJobs } from '../../state/jobs';
 import { useProject } from '../../state/project';
-import { removeReport, useReports } from '../../state/reports';
+import { removeReport, setReportsRecording, useReports } from '../../state/reports';
 import { showError } from '../../state/toasts';
 import { Empty, IconButton, openContextMenu, StatusDot } from '../common';
 import { ViewActions } from '../layout/ViewActions';
@@ -27,6 +29,7 @@ export function ReportsPanel() {
   const t = useT();
   const snapshot = useProject((s) => s.snapshot);
   const lastRun = useJobs((s) => s.last?.finishedAt);
+  const idle = useJobs((s) => s.running === null);
   const [reports, setReports] = useState<RunSummary[]>([]);
   const version = useReports((s) => s.version);
 
@@ -53,9 +56,21 @@ export function ReportsPanel() {
     );
   }
 
+  // Um aurora sem a chave não manda o campo, e grava sempre.
+  const recording = snapshot.reports_enabled !== false;
+
   return (
     <>
       <ViewActions>
+        <IconButton
+          label={t('action.recordReports')}
+          active={recording}
+          aria-pressed={recording}
+          disabled={!idle}
+          onClick={() => void setReportsRecording(!recording)}
+        >
+          {recording ? <Save size={14} /> : <SaveOff size={14} />}
+        </IconButton>
         <IconButton label={t('action.cleanReports')} disabled={reports.length === 0} onClick={() => openDialog({ kind: 'cleanReports' })}>
           <Trash2 size={14} />
         </IconButton>
@@ -67,7 +82,18 @@ export function ReportsPanel() {
         <span className="sidebar__subtitle">{t('reports.count', { count: reports.length })}</span>
       </div>
       <div className="sidebar__body">
-        {reports.length === 0 && <Empty>{t('reports.empty')}</Empty>}
+        {!recording && (
+          <div className="reports-off" role="status">
+            <p className="reports-off__title">
+              <SaveOff size={13} /> {t('reports.off')}
+            </p>
+            <p className="reports-off__hint">{t('reports.offHint')}</p>
+            <button type="button" className="btn btn--sm" disabled={!idle} onClick={() => void setReportsRecording(true)}>
+              {t('reports.turnOn')}
+            </button>
+          </div>
+        )}
+        {reports.length === 0 && recording && <Empty>{t('reports.empty')}</Empty>}
         <ul className="report-list">
           {reports.map((report) => (
             <li key={report.id}>

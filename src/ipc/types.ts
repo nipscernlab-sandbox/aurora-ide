@@ -39,6 +39,8 @@ import type {
   Step,
   SynthesisResult,
   SystemCompiler,
+  WatchEvent,
+  WatchSummary,
   WaveProcessor,
   WorkspaceSnapshot,
 } from './aurora-types';
@@ -192,6 +194,9 @@ export interface ProjectSnapshot {
   top_candidates: string[];
   /** O que está estranho no `.spf` sem impedir de abrir (`Project::issues`). */
   issues: ProjectIssue[];
+  /** Os fluxos gravam relatório neste projeto (`history.set_recording`).
+   * Ausente num aurora sem a chave, que grava sempre. */
+  reports_enabled?: boolean;
 }
 
 export interface PortFile {
@@ -476,6 +481,23 @@ export type VboardMessage =
   | { type: 'vboard_frame'; frame: { device: string; width: number; height: number; png: string } }
   | { type: 'vboard_output'; lines: string[]; omitted: number }
   | { type: 'finished'; result: BoardRun }
+  | { type: 'failed'; error: IpcError };
+
+/** Um evento do watch (`aurora_core::watch::WatchEvent`), com o resultado de
+ * cada rodada no tipo da interface: o mesmo `FlowOutcome` das operações, sem
+ * a onda numa aba, que uma rodada não abre. */
+export type WatchEventMessage =
+  | Exclude<WatchEvent, { event: 'run_finished' }>
+  | { event: 'run_finished'; run: number; outcome: Omit<FlowOutcome, 'wave_tab'> };
+
+/** `watch.rs`: o que o modo watch manda pelo canal do `watch_start`, com o
+ * `type` igual ao método da notificação do `flow.watch`. */
+export type WatchMessage =
+  | { type: 'started'; run: number }
+  | { type: 'watch'; event: WatchEventMessage }
+  | { type: 'events'; events: Event[] }
+  | { type: 'output_omitted'; step: Step; tool: string; lines: number }
+  | { type: 'finished'; result: WatchSummary }
   | { type: 'failed'; error: IpcError };
 
 /** `toolchain.rs`. */

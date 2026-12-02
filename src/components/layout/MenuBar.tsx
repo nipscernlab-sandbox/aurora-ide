@@ -49,6 +49,7 @@ const MENUS: { label: Key; entries: Entry[] }[] = [
       '-',
       'viewExplorer',
       'viewFlow',
+      'viewWatch',
       'viewSearch',
       'viewReports',
       'viewLearn',
@@ -81,7 +82,7 @@ const MENUS: { label: Key; entries: Entry[] }[] = [
   },
   {
     label: 'menu.flow',
-    entries: ['build', 'check', 'lint', '-', 'simulate', 'fastSim', 'openWave', 'waveSignals', '-', 'synthesize', 'showSchematic', 'showStatistics', 'viewHierarchy', '-', 'showBoard', 'showVirtualBoard', 'fpgaBuildProgram', 'fpgaBuild', 'fpgaProgram', '-', 'fullFlow', 'cancel', '-', 'useIcarus', 'useVerilator'],
+    entries: ['build', 'check', 'lint', '-', 'simulate', 'fastSim', 'toggleWatch', 'openWave', 'waveSignals', '-', 'synthesize', 'showSchematic', 'showStatistics', 'viewHierarchy', '-', 'showBoard', 'showVirtualBoard', 'fpgaBuildProgram', 'fpgaBuild', 'fpgaProgram', '-', 'fullFlow', 'cancel', '-', 'useIcarus', 'useVerilator'],
   },
   {
     label: 'menu.tools',
@@ -94,6 +95,7 @@ const MENUS: { label: Key; entries: Entry[] }[] = [
       'lastReport',
       'compareReports',
       'cleanReports',
+      'toggleReports',
       '-',
       { submenu: 'menu.learn', entries: ['viewLearn', 'learnCheck', 'learnHint', 'learnWave', 'learnNext'] },
     ],

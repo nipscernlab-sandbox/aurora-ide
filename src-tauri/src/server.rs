@@ -57,11 +57,14 @@ const STDERR_TAIL: usize = 20;
 
 /// Os métodos que não passam por [`aurora_call`]: a sessão é do Studio, e os
 /// longos, com progresso, vão pelas operações (`jobs.rs`); o `update.check`
-/// tem o comando dele, `aurora_update_check`.
+/// tem o comando dele, `aurora_update_check`; e os que só acabam com
+/// `$/cancel`, a placa virtual e o watch, têm canal próprio (`vboard.rs`,
+/// `watch.rs`).
 const NOT_THROUGH_CALL: &[&str] = &[
     "initialize",
     "shutdown",
     "flow.run",
+    "flow.watch",
     "update.check",
     "update.apply",
     "install.add",
@@ -719,6 +722,7 @@ mod tests {
     fn the_project_goes_where_the_method_has_it() {
         assert_eq!(project_field("project.status"), ProjectField::Required);
         assert_eq!(project_field("history.compare"), ProjectField::Required);
+        assert_eq!(project_field("flow.watch"), ProjectField::Required);
         assert_eq!(project_field("toolchain.info"), ProjectField::None);
         assert_eq!(project_field("project.check_name"), ProjectField::None);
         // A onda pode ser de um arquivo, sem projeto.
