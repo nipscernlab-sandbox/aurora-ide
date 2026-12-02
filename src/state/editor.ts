@@ -862,6 +862,14 @@ export async function saveActive(): Promise<void> {
   await useEditor.getState().save();
 }
 
+/** O Salvar automático (preferência `auto_save`, ao trocar de aba ou de
+ * janela): só a aba com alteração. A aba sem alteração regravava o arquivo
+ * igual, com data nova, e o watch (state/watch.ts), que olha a data, rodava
+ * de novo sem nada ter mudado. O Ctrl+S continua gravando sempre. */
+export function autoSaveTab(id: string): void {
+  if (useEditor.getState().tabs.find((tab) => tab.id === id)?.dirty) void useEditor.getState().save(id);
+}
+
 // Um recurso experimental desligado leva as abas das vistas dele.
 useExperimental.subscribe((state, previous) => {
   if (state.enabled === previous.enabled) return;

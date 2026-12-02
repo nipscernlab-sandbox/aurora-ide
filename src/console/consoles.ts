@@ -1,11 +1,14 @@
 // Os consoles do painel inferior, cada um um terminal xterm.js somente
 // leitura:
 //
-// - o INFO, com tudo o que as operações escrevem, em ordem, uma rodada depois
-//   da outra;
+// - o INFO, com o que as operações escrevem, em ordem, uma rodada depois da
+//   outra: as fases, o que as ferramentas escreveram e os resultados, sem as
+//   linhas secundárias (format.ts);
 // - um terminal por etapa, como os terminais da AURORA (TCMM, TASM, TVERI,
 //   TWAVE, TRTLViewer), fechado até o usuário abrir. Ele recebe as linhas da
-//   etapa dele, que também vão para o INFO.
+//   etapa dele, que também vão para o INFO, e as secundárias, só dele: o
+//   comando, o nome de cada ferramenta e, no modo detalhado, a linha de
+//   comando de cada passo.
 //
 // | Etapa    | Na AURORA | O que recebe |
 // |----------|-----------|--------------|
@@ -23,6 +26,9 @@
 // A saída do `aurora install` e do `aurora update` aparece na tela do bundle
 // (`views/ToolchainView.tsx`).
 //
+// O modo watch (state/watch.ts) tem um console só dele, na vista Watch: as
+// rodadas automáticas não vão para o INFO nem para os terminais de etapa.
+//
 // Os terminais vivem fora do React: são criados uma vez e o elemento deles
 // é movido para dentro do componente quando ele aparece. Assim a saída não
 // se perde ao trocar de aba, e escrever não redesenha a interface.
@@ -36,6 +42,7 @@ import { SearchAddon } from '@xterm/addon-search';
 import { Terminal, type ILink, type IMarker, type ITheme } from '@xterm/xterm';
 
 import type { ConsoleChannel, ConsoleId } from '../state/layout';
+import { isConsoleChannel } from '../state/layoutModel';
 import { DEFAULT_THEME, legible, resolveTheme, type Theme } from '../themes';
 import { header } from './format';
 
@@ -98,8 +105,13 @@ const log: LoggedLine[] = [];
 /** O cabeçalho de cada rodada que ainda tem linhas em `log`. */
 const runTitles = new Map<number, string>();
 let currentRun = 0;
-/** A primeira linha de erro da rodada atual no INFO. */
-let runError: IMarker | null = null;
+
+/** Os consoles com rodadas próprias: o INFO, das operações, e o do watch,
+ * das rodadas automáticas. */
+type RoundConsole = 'info' | 'watch';
+
+/** A primeira linha de erro da rodada atual de cada um. */
+const roundErrors = new Map<RoundConsole, IMarker>();
 let currentTheme: ITheme = terminalTheme(resolveTheme(DEFAULT_THEME, 'dark', true));
 let fontSize = 12;
 
@@ -233,7 +245,7 @@ function create(id: ConsoleId): ConsoleEntry {
   host.dataset.console = id;
   const entry: ConsoleEntry = { term, host, fit, search, opened: false, owners: [], run: 0, written: false };
   // Um terminal de etapa aberto agora mostra o que a etapa já escreveu.
-  if (id !== 'info') {
+  if (isConsoleChannel(id)) {
     for (const logged of log) if (logged.stage === id) writeStage(entry, logged.line, logged.run);
   }
   return entry;
@@ -310,29 +322,61 @@ export function fitConsole(id: ConsoleId): void {
   }
 }
 
+/** Esquece o primeiro erro da rodada de `id`. */
+function forgetRoundError(id: RoundConsole): void {
+  roundErrors.get(id)?.dispose();
+  roundErrors.delete(id);
+}
+
+/** O cabeçalho de uma rodada nova em `id`, depois de uma linha em branco. */
+function writeRoundHeader(id: RoundConsole, line: string): ConsoleEntry {
+  forgetRoundError(id);
+  const entry = getConsole(id);
+  // Se a rodada anterior falhou, o console ficou parado no primeiro erro
+  // dela; a nova volta a acompanhar a saída.
+  entry.term.scrollToBottom();
+  if (entry.written) entry.term.writeln('');
+  entry.term.writeln(line);
+  entry.written = true;
+  return entry;
+}
+
+/** Uma linha em `id`. `error` marca a primeira linha de erro da rodada. */
+function writeRoundLine(id: RoundConsole, line: string, error: boolean): void {
+  const entry = getConsole(id);
+  if (error && !roundErrors.has(id)) {
+    // O marcador vai na linha que acabou de sair: o cursor já está na de baixo.
+    entry.term.writeln(line, () => {
+      if (roundErrors.has(id)) return;
+      const marker = entry.term.registerMarker(-1);
+      if (marker) roundErrors.set(id, marker);
+    });
+  } else {
+    entry.term.writeln(line);
+  }
+  entry.written = true;
+}
+
+/** Rola `id` até o primeiro erro da rodada, com duas linhas antes dele. */
+function revealRoundError(id: RoundConsole): void {
+  const entry = consoles.get(id);
+  const marker = roundErrors.get(id);
+  if (!entry || !marker || marker.isDisposed || marker.line < 0) return;
+  entry.term.scrollToLine(Math.max(0, marker.line - 2));
+}
+
 /** Começa uma rodada: o cabeçalho sai no INFO agora e, num terminal de
  * etapa, antes da primeira linha que a rodada escrever nele. */
 export function beginRun(title: string): void {
   currentRun += 1;
-  runError?.dispose();
-  runError = null;
   const line = header(title);
   runTitles.set(currentRun, line);
-  const info = getConsole('info');
-  // Se a rodada anterior falhou, o INFO ficou parado no primeiro erro dela;
-  // a nova volta a acompanhar a saída.
-  info.term.scrollToBottom();
-  if (info.written) info.term.writeln('');
-  info.term.writeln(line);
-  info.written = true;
-  info.run = currentRun;
+  writeRoundHeader('info', line).run = currentRun;
 }
 
 /** O fim da rodada, só no INFO (format.ts, `footer`). */
 export function endRun(line: string): void {
-  const info = getConsole('info');
-  info.term.writeln(line);
-  info.written = true;
+  writeRoundLine('info', line, false);
 }
 
 /** Escreve uma linha já formatada (format.ts), sem o fim de linha, no INFO
@@ -340,17 +384,13 @@ export function endRun(line: string): void {
  * senão ela fica guardada para quando ele abrir. `error` marca a linha como
  * erro: a primeira da rodada é onde o INFO para numa falha. */
 export function writeLine(stage: ConsoleChannel | null, line: string, error = false): void {
-  const info = getConsole('info');
-  if (error && currentRun > 0 && !runError) {
-    // O marcador vai na linha que acabou de sair: o cursor já está na de baixo.
-    info.term.writeln(line, () => {
-      runError ??= info.term.registerMarker(-1) ?? null;
-    });
-  } else {
-    info.term.writeln(line);
-  }
-  info.written = true;
-  if (!stage) return;
+  writeRoundLine('info', line, error && currentRun > 0);
+  if (stage) writeStageLine(stage, line);
+}
+
+/** Uma linha já formatada só no terminal da etapa (ou guardada para quando
+ * ele abrir): a secundária, que o INFO não mostra. */
+export function writeStageLine(stage: ConsoleChannel, line: string): void {
   remember(stage, line);
   const entry = consoles.get(stage);
   if (entry) writeStage(entry, line, currentRun);
@@ -358,9 +398,23 @@ export function writeLine(stage: ConsoleChannel | null, line: string, error = fa
 
 /** Rola o INFO até o primeiro erro da rodada, com duas linhas antes dele. */
 export function revealRunError(): void {
-  const info = consoles.get('info');
-  if (!info || !runError || runError.isDisposed || runError.line < 0) return;
-  info.term.scrollToLine(Math.max(0, runError.line - 2));
+  revealRoundError('info');
+}
+
+/** Começa uma rodada do watch no console dele. */
+export function beginWatchRound(title: string): void {
+  writeRoundHeader('watch', header(title));
+}
+
+/** Uma linha já formatada no console do watch; `error`, como em
+ * `writeLine`. */
+export function writeWatchLine(line: string, error = false): void {
+  writeRoundLine('watch', line, error);
+}
+
+/** Rola o console do watch até o primeiro erro da rodada. */
+export function revealWatchError(): void {
+  revealRoundError('watch');
 }
 
 /** Limpa um console. Os outros ficam como estão, e um terminal de etapa que
@@ -371,10 +425,7 @@ export function clearConsole(id: ConsoleId): void {
   entry.term.clear();
   entry.term.reset();
   entry.written = false;
-  if (id === 'info') {
-    runError?.dispose();
-    runError = null;
-  }
+  if (id === 'info' || id === 'watch') forgetRoundError(id);
 }
 
 export function findInConsole(id: ConsoleId, query: string, previous = false): boolean {

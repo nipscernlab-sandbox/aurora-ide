@@ -17,6 +17,7 @@ import {
   CircleAlert,
   CircleUserRound,
   CircuitBoard,
+  Eye,
   FolderTree,
   GitBranch,
   GraduationCap,
@@ -44,10 +45,12 @@ import { LearnPanel } from '../sidebar/LearnPanel';
 import { ProfilePanel } from '../sidebar/ProfilePanel';
 import { ReportsPanel } from '../sidebar/ReportsPanel';
 import { SearchPanel } from '../sidebar/SearchPanel';
+import { WatchPanel } from '../sidebar/WatchPanel';
 
 export const VIEW_ICONS: Record<ViewId, LucideIcon> = {
   explorer: FolderTree,
   flow: Workflow,
+  watch: Eye,
   search: Search,
   git: GitBranch,
   reports: ScrollText,
@@ -67,7 +70,7 @@ export const VIEW_ICONS: Record<ViewId, LucideIcon> = {
 
 export type ViewKind = 'side' | 'panel';
 
-const SIDE_VIEWS: ReadonlySet<ViewId> = new Set(['explorer', 'flow', 'search', 'git', 'reports', 'learn', 'profile', 'assistant']);
+const SIDE_VIEWS: ReadonlySet<ViewId> = new Set(['explorer', 'flow', 'watch', 'search', 'git', 'reports', 'learn', 'profile', 'assistant']);
 
 export function viewKind(view: ViewId): ViewKind {
   return SIDE_VIEWS.has(view) ? 'side' : 'panel';
@@ -102,6 +105,8 @@ export function ViewContent({ view }: { view: ViewId }) {
       return <Explorer />;
     case 'flow':
       return <FlowNavigator />;
+    case 'watch':
+      return <WatchPanel />;
     case 'search':
       return <SearchPanel />;
     case 'reports':

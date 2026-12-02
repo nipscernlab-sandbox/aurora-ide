@@ -24,6 +24,7 @@ import {
   CircleStop,
   Columns2,
   Cpu,
+  Eye,
   FilePlus,
   FileCode,
   FolderOpen,
@@ -60,11 +61,13 @@ import { isOnScreen, useLayout, type RegionId, type ViewId } from './state/layou
 import { currentExercise, useLearn } from './state/learn';
 import { CONSOLE_CHANNELS, regionOf, TOOLBAR_STYLES, VIEW_INFO, type ToolbarStyle } from './state/layoutModel';
 import { convertLayout, useProject } from './state/project';
+import { reportsRecording, setReportsRecording } from './state/reports';
 import { resetLayout, restoreLayout, saveLayout, saveLayoutAs } from './state/savedLayouts';
 import { useSettingsPage } from './state/settingsPage';
 import { guarded, showError, useToasts } from './state/toasts';
 import { useTour } from './state/tour';
 import { openWaveTab, waveInTab } from './state/waves';
+import { fastSimulationRequest, useWatch } from './state/watch';
 import { toggledMode } from './themes';
 import { isVhdl, VERILOG_EXTENSIONS, VHDL_EXTENSIONS } from './hdl';
 import { baseName, extension, isInside, joinPath, relativeTo, resolveFrom } from './util/paths';
@@ -224,17 +227,7 @@ export function fastSimulator(processor?: string | null): Simulator {
  * cocotb na velocidade do simulador (`fastSimulator`). */
 export function runFastSimulation(processor?: string | null) {
   const name = processor === undefined ? target() : processor;
-  const s = settings();
-  return useJobs.getState().run(
-    {
-      flow: 'simulate',
-      processor: name,
-      simulator: s?.simulator ?? 'icarus',
-      fast: true,
-      timeout_s: s?.sim_timeout_s ?? null,
-    },
-    name ? `fastSim:${name}` : 'fastSim',
-  );
+  return useJobs.getState().run(fastSimulationRequest(name), name ? `fastSim:${name}` : 'fastSim');
 }
 
 /** A síntese (RTLViewer, F10). O esquemático é o Studio que desenha, a partir
@@ -575,6 +568,7 @@ export const ACTIONS: Action[] = [
   { id: 'quickOpen', label: 'action.quickOpen', category: 'view', keys: 'Ctrl+P', enabled: hasProject, run: () => openDialog({ kind: 'quickOpen' }) },
   { id: 'viewExplorer', label: 'action.viewExplorer', category: 'view', keys: 'Ctrl+Shift+E', run: () => reveal('explorer') },
   { id: 'viewFlow', label: 'action.viewFlow', category: 'view', icon: Workflow, run: () => reveal('flow') },
+  { id: 'viewWatch', label: 'action.viewWatch', category: 'view', icon: Eye, run: () => reveal('watch') },
   { id: 'viewSearch', label: 'action.viewSearch', category: 'view', run: () => reveal('search') },
   { id: 'viewReports', label: 'action.viewReports', category: 'view', run: () => reveal('reports') },
   { id: 'viewLearn', label: 'action.viewLearn', category: 'view', icon: GraduationCap, run: () => reveal('learn') },
@@ -764,6 +758,20 @@ export const ACTIONS: Action[] = [
     enabled: () => canRun() && hasComponent(fastSimulator()),
     run: () => runFastSimulation(),
   },
+  {
+    id: 'toggleWatch',
+    label: 'action.toggleWatch',
+    menuLabel: 'action.watch',
+    category: 'flow',
+    keys: 'Shift+F9',
+    icon: Eye,
+    // Desligar vale sempre; ligar, com o projeto e o simulador da Rápida. O
+    // watch não ocupa a vaga das operações (state/watch.ts): liga e fica
+    // ligado com uma operação rodando.
+    enabled: () => useWatch.getState().status !== 'off' || (hasSpf() && hasComponent(fastSimulator())),
+    checked: () => useWatch.getState().status !== 'off',
+    run: () => useWatch.getState().toggle(),
+  },
   { id: 'openWave', label: 'action.openWave', category: 'flow', keys: 'Ctrl+F8', icon: Activity, enabled: hasWave, run: () => openWave() },
   { id: 'waveSignals', label: 'action.waveSignals', category: 'flow', icon: ListFilter, enabled: hasSpf, run: () => openDialog({ kind: 'waveSignals' }) },
   { id: 'synthesize', label: 'action.synthesize', category: 'flow', keys: 'F10', icon: CircuitBoard, enabled: canRun, run: () => runSynthesis() },
@@ -851,6 +859,17 @@ export const ACTIONS: Action[] = [
     run: () => useEditor.getState().openView('compare', { id: null, against: null }),
   },
   { id: 'cleanReports', label: 'action.cleanReports', category: 'tools', enabled: canRun, run: () => openDialog({ kind: 'cleanReports' }) },
+  {
+    id: 'toggleReports',
+    label: 'action.toggleReports',
+    menuLabel: 'action.recordReports',
+    category: 'tools',
+    // O pedido vai para a fila do projeto no servidor: no meio de um fluxo,
+    // só valeria depois dele.
+    enabled: canRun,
+    checked: reportsRecording,
+    run: () => setReportsRecording(!reportsRecording()),
+  },
 
   // Exercícios (aurora learn)
   { id: 'learnCheck', label: 'action.learnCheck', category: 'tools', keys: 'Ctrl+Alt+L', enabled: () => idle() && hasLearnExercise(), run: () => useLearn.getState().check() },

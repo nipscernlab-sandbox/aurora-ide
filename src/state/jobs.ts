@@ -6,27 +6,18 @@
 // events (em lotes), build (um por processador), e por fim finished ou
 // failed. Cada operação é uma rodada no INFO (console/consoles.ts), com
 // cabeçalho e fim; cada linha leva a etapa que a escreveu, e o terminal
-// dessa etapa, se estiver aberto, também a mostra. O resultado final vira o
-// resumo da rodada, os problemas e os marcadores no editor.
+// dessa etapa, se estiver aberto, também a mostra. O que cada mensagem
+// escreve é de rounds.ts; o resultado final vira o resumo da rodada, os
+// problemas e os marcadores no editor.
 
 import { create } from 'zustand';
 
-import { beginRun, endRun, noteStepDir, revealRunError, writeLine, type LineStyle } from '../console/consoles';
+import { beginRun, endRun, revealRunError, writeLine, writeStageLine, type LineStyle } from '../console/consoles';
 import * as fmt from '../console/format';
 import { setDiagnostics } from '../editor/monaco';
 import { formatDuration, t, type Key } from '../i18n';
 import { api } from '../ipc/api';
-import type {
-  BuildResult,
-  Diagnostic,
-  Event,
-  Invocation,
-  Status,
-  Step,
-  StepReport,
-  SynthesisResult,
-  UpdateReport,
-} from '../ipc/aurora-types';
+import type { Diagnostic, Status, SynthesisResult, UpdateReport } from '../ipc/aurora-types';
 import type {
   CliFlow,
   CliOutcome,
@@ -37,7 +28,6 @@ import type {
   JobMessage,
   Phase,
 } from '../ipc/types';
-import { relativeTo } from '../util/paths';
 import { useApp } from './app';
 import { useEditor } from './editor';
 import { useHierarchy } from './hierarchy';
@@ -45,10 +35,18 @@ import { useLayout, type ConsoleChannel, type ViewId } from './layout';
 import { learnSession } from './learnSession';
 import { isConsoleChannel, regionOf } from './layoutModel';
 import { useProject } from './project';
+import {
+  capitalized,
+  collectDiagnostics,
+  outcomeStatus,
+  PHASE_CHANNEL,
+  roundWriter,
+  START_CHANNEL,
+  statusText,
+} from './rounds';
 import { useSchematic } from './schematic';
 import { showError, useToasts } from './toasts';
 import { openWaveTab } from './waves';
-import { simulatorLabel } from '../hdl';
 
 export type ActionStatus = 'ok' | 'failed' | 'running';
 
@@ -107,94 +105,12 @@ interface JobsState {
   update: () => Promise<UpdateReport | null>;
 }
 
-/** A etapa de cada passo: além do INFO, o terminal dela mostra a linha. */
-const STEP_CHANNEL: Record<Step, ConsoleChannel> = {
-  preprocess: 'cmm',
-  compile: 'cmm',
-  pre_assemble: 'asm',
-  assemble: 'asm',
-  check_syntax: 'verilog',
-  lint: 'verilog',
-  // O `ghdl -i` do VHDL abre a simulação, como a elaboração do Icarus.
-  analyze: 'wave',
-  elaborate: 'wave',
-  verilate: 'wave',
-  simulate: 'wave',
-  synthesize: 'rtlViewer',
-  graph: 'rtlViewer',
-  render: 'rtlViewer',
-  // Os passos do Quartus (`aurora fpga build` e `program`). O `synthesize`
-  // dele vai para o mesmo console pela ferramenta (`channelOf`).
-  fit: 'fpga',
-  bitstream: 'fpga',
-  timing: 'fpga',
-  program: 'fpga',
-};
-
-/** A etapa de um passo: o do Quartus vai todo para a da placa, inclusive o
- * `synthesize`, que na síntese do Yosys é do RTLViewer. */
-function channelOf(step: Step, tool: string): ConsoleChannel {
-  return tool === 'quartus' ? 'fpga' : STEP_CHANNEL[step];
-}
-
-/** A etapa do título de cada fase. */
-const PHASE_CHANNEL: Record<Phase, ConsoleChannel> = {
-  build: 'cmm',
-  check: 'verilog',
-  hierarchy: 'verilog',
-  simulate: 'wave',
-  synthesize: 'rtlViewer',
-  schematic: 'rtlViewer',
-  rtl_viewer: 'rtlViewer',
-  wave: 'wave',
-  learn: 'verilog',
-  fpga: 'fpga',
-  program: 'fpga',
-};
-
-/** A etapa onde cada operação começa: o comando dela e os avisos (falha ao
- * iniciar, pedido de cancelamento) também vão para o terminal dela. */
-const START_CHANNEL: Record<FlowName, ConsoleChannel> = {
-  build: 'cmm',
-  check: 'verilog',
-  simulate: 'wave',
-  synthesize: 'rtlViewer',
-  schematic: 'rtlViewer',
-  learn: 'verilog',
-  fpga_build: 'fpga',
-  fpga_program: 'fpga',
-};
-
 /** Uma linha no registro da instalação ou da atualização. */
 function cliLine(text: string, style: LineStyle = 'plain'): void {
   const log = useJobs.getState().cliLog;
   if (!log) return;
   const lines = [...log.lines, { text, style }];
   useJobs.setState({ cliLog: { ...log, lines: lines.slice(-CLI_LOG_LINES) } });
-}
-
-/** A etapa do resumo de cada fluxo. */
-const FLOW_CHANNEL: Record<FlowName, ConsoleChannel> = {
-  build: 'asm',
-  check: 'verilog',
-  simulate: 'wave',
-  synthesize: 'rtlViewer',
-  schematic: 'rtlViewer',
-  learn: 'verilog',
-  fpga_build: 'fpga',
-  fpga_program: 'fpga',
-};
-
-function verbose(): boolean {
-  return useApp.getState().settings?.verbose ?? false;
-}
-
-function root(): string | null {
-  return useProject.getState().snapshot?.root ?? null;
-}
-
-function rel(path: string): string {
-  return relativeTo(path, root());
 }
 
 /** Traz o INFO para a frente da região dele, uma vez por rodada (no começo
@@ -223,48 +139,29 @@ function markUnread(view: ViewId): void {
 }
 
 /** Uma linha já formatada (console/format.ts) no INFO e no terminal da
- * etapa. `error` marca onde o INFO para se a rodada falhar. */
-function write(stage: ConsoleChannel | null, text: string, error = false): void {
+ * etapa. `error` marca onde o INFO para se a rodada falhar; a `secondary`,
+ * em cinza, vai só para o terminal da etapa (rounds.ts, `Sink`). */
+function write(stage: ConsoleChannel | null, text: string, error = false, secondary = false): void {
+  if (secondary) {
+    if (!stage) return;
+    writeStageLine(stage, text);
+    markUnread(stage);
+    return;
+  }
   writeLine(stage, text, error);
   markUnread('info');
   if (stage) markUnread(stage);
 }
 
-/** Quem escreveu as últimas linhas da rodada: uma linha de outro autor
- * (outra ferramenta, o testbench) vem depois do nome dele. */
-let lastBlock: string | null = null;
+/** A rodada da operação no INFO. */
+const info = roundWriter(write);
 
-/** A rodada é de uma simulação rápida, que não mostra o que as ferramentas
- * escrevem, como o Fast Sim da AURORA antiga: um processador simulado por
- * 25 milhões de clocks enchia o console. O backend nem pede a saída ao vivo
- * ao servidor (flows.rs); no console ficam as fases e os resultados, e a
- * etapa que falhar mostra o fim do que escreveu (`writeQuietFailure`). */
-let quiet = false;
-
-/** Quantas linhas, no máximo, a etapa que falhou numa rodada calada mostra:
- * as últimas, onde ficam o erro e o `$finish`. */
-const QUIET_FAILURE_LINES = 200;
-
-/** O nome do autor das próximas linhas, se ele mudou. */
-function writeBlock(stage: ConsoleChannel, key: string, title: string): void {
-  if (lastBlock === key) return;
-  lastBlock = key;
-  write(stage, fmt.block(title));
-}
-
-function commandLine(command: Invocation): string {
-  const quote = (s: string) => (/[\s"']/.test(s) || s === '' ? `"${s}"` : s);
-  return [command.program, ...command.args].map(quote).join(' ');
-}
-
-function statusText(status: Status): string {
-  return t(`console.status.${status}` as Key);
-}
-
-/** O resultado de uma etapa: o marcador, e o erro marcado para o INFO. */
-function writeResult(stage: ConsoleChannel, status: Status, text: string): void {
-  const outcome = fmt.outcomeOf(status);
-  write(stage, fmt.result(outcome, text), outcome === 'error');
+/** Os problemas e os marcadores do editor passam a ser os de `diagnostics`,
+ * do resultado mais novo: de uma operação ou de uma rodada do watch
+ * (watch.ts). */
+export function setProblems(diagnostics: Diagnostic[]): void {
+  setDiagnostics(diagnostics.filter((d) => d.severity === 'error' || d.severity === 'warning'));
+  useJobs.setState({ problems: diagnostics });
 }
 
 /** "Simulação rápida · 14:02:31": o cabeçalho da rodada. */
@@ -272,10 +169,6 @@ function runTitle(request: FlowRequest): string {
   const name = t(request.flow === 'simulate' && request.fast ? 'flowName.fastSimulate' : (`flowName.${request.flow}` as Key));
   const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   return t('console.runStart', { flow: capitalized(name), time });
-}
-
-function capitalized(text: string): string {
-  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
 }
 
 /** O rótulo de uma fase. A simulação rápida (a chave `fastSim`) tem o
@@ -288,306 +181,6 @@ export function phaseKey(phase: Phase, statusKey: string): Key {
 /** O nome da última operação, para a barra de status. */
 export function lastFlowKey(last: LastRun): Key {
   return last.fast ? 'flowName.fastSimulate' : (`flowName.${last.flow}` as Key);
-}
-
-/** Uma mensagem de evento do Core: a linha vai recuada embaixo do nome de
- * quem a escreveu, a ferramenta ou, na simulação, o testbench. */
-function handleEvent(event: Event): void {
-  switch (event.event) {
-    case 'step_started': {
-      // Os caminhos relativos que a ferramenta escrever valem a partir do
-      // CWD dela: o link do console os procura ali também.
-      noteStepDir((event.command as Invocation).cwd);
-      // Com o modo detalhado, o comando exato abre o bloco da ferramenta.
-      if (verbose()) {
-        const stage = channelOf(event.step as Step, event.tool as string);
-        lastBlock = `${event.step}:${event.tool}`;
-        write(stage, fmt.block(`$ ${commandLine(event.command as Invocation)}`));
-      }
-      break;
-    }
-    case 'output': {
-      if (quiet) break;
-      const stage = channelOf(event.step as Step, event.tool as string);
-      // Na simulação, o que não é mensagem da ferramenta é o testbench: o
-      // $display, o log do cocotb.
-      const program = event.step === 'simulate' && !event.diagnostic;
-      if (program) writeBlock(stage, 'program', t('console.programOutput'));
-      else writeBlock(stage, `${event.step}:${event.tool}`, event.tool as string);
-      if (event.diagnostic) write(stage, fmt.toolMessage(event.line), fmt.isErrorMessage(event.line));
-      else write(stage, fmt.output(event.line));
-      break;
-    }
-    case 'step_finished': {
-      const stage = channelOf(event.step as Step, event.tool as string);
-      const termination = event.termination as Termination;
-      if (exitedOk(termination)) {
-        if (verbose()) write(stage, fmt.block(`${event.tool} ${t('console.step.done')} · ${formatDuration(event.duration_ms)}`));
-        break;
-      }
-      writeStepEnd(stage, event.tool as string, termination, event.duration_ms);
-      break;
-    }
-  }
-}
-
-type Termination = { kind: string; value?: number };
-
-function exitedOk(termination: Termination): boolean {
-  return termination.kind === 'exited' && termination.value === 0;
-}
-
-/** A linha de uma ferramenta que não terminou bem ("verilator falhou:
- * código 1 · 2,1 s"). Cancelar não é falha da ferramenta: marcador e
- * rótulo próprios. */
-function writeStepEnd(stage: ConsoleChannel, tool: string, termination: Termination, durationMs: number): void {
-  const cancelled = termination.kind === 'cancelled';
-  const how =
-    termination.kind === 'exited'
-      ? t('console.termination.code', { code: termination.value ?? '?' })
-      : t(`console.termination.${termination.kind}` as Key);
-  const label = cancelled ? t('console.step.cancelled') : t('console.step.failed');
-  write(stage, fmt.attention(cancelled ? 'warning' : 'error', `${tool} ${label}: ${how} · ${formatDuration(durationMs)}`), !cancelled);
-  lastBlock = null;
-}
-
-/** Numa rodada calada, o que a etapa `failed` escreveu, tirado do resultado
- * (o servidor guarda o fim de cada saída), e a linha da falha, como teriam
- * saído ao vivo. Sem isso, um erro do g++ ou um `$fatal` não apareceriam em
- * lugar nenhum. A etapa cancelada não mostra nada. */
-function writeQuietFailure(steps: StepReport[], failed: string | null | undefined): void {
-  if (!quiet || !failed) return;
-  const step = steps.find((s) => s.step === failed);
-  if (!step || step.termination.kind === 'cancelled') return;
-  const stage = channelOf(step.step as Step, step.tool);
-  noteStepDir(step.command.cwd);
-  const lines = [step.stdout, step.stderr].flatMap((text) => text.split(/\r?\n/)).filter((line) => line.trim() !== '');
-  const shown = lines.slice(-QUIET_FAILURE_LINES);
-  if (shown.length > 0) {
-    writeBlock(stage, `${step.step}:${step.tool}`, step.tool);
-    if (shown.length < lines.length) {
-      write(stage, fmt.note(t('console.earlierLinesLeftOut', { count: (lines.length - shown.length).toLocaleString() })));
-    }
-    for (const line of shown) write(stage, fmt.toolMessage(line), fmt.isErrorMessage(line));
-  }
-  const termination = step.termination as Termination;
-  if (!exitedOk(termination)) writeStepEnd(stage, step.tool, termination, step.duration_ms);
-  lastBlock = null;
-}
-
-/** O resumo de um build, como a linha de título da CLI. Os diagnósticos vão
- * junto porque a mensagem do YANC não traz o arquivo (`Error on line 16`); o
- * AURORA o preenche, e a linha com `arquivo:linha` vira link. Nas outras fases a
- * ferramenta já escreveu o arquivo e a linha ao vivo, e o resumo não repete. */
-function writeBuild(result: BuildResult): void {
-  const failedStep = result.failed_step as Step | null;
-  const stage = failedStep ? STEP_CHANNEL[failedStep] : 'asm';
-  writeQuietFailure(result.steps, failedStep);
-  lastBlock = null;
-  writeResult(
-    stage,
-    result.status,
-    t('console.buildTitle', {
-      name: result.processor,
-      lang: result.language === 'cpp' ? 'C' : 'C±',
-      mhz: result.frequency_mhz,
-      clocks: result.clocks,
-      status: statusText(result.status),
-      time: formatDuration(result.duration_ms),
-    }),
-  );
-  writeDiagnostics(stage, result.diagnostics);
-}
-
-function writeDiagnostics(stage: ConsoleChannel, diagnostics: Diagnostic[]): void {
-  for (const d of diagnostics) {
-    // As mensagens info (as do YANC a cada build) só no modo detalhado, e
-    // nunca na Rápida, que fica calada.
-    if (d.severity === 'info' && (quiet || !verbose())) continue;
-    const where = d.file ? `${rel(d.file)}${d.line ? `:${d.line}` : ''}${d.column ? `:${d.column}` : ''}: ` : '';
-    const label = t(`panel.severity.${d.severity}` as Key);
-    write(stage, fmt.diagnostic(where, d.severity, label, d.message), d.severity === 'error');
-  }
-}
-
-/** Todos os diagnósticos de um resultado. */
-function collectDiagnostics(outcome: FlowOutcome): Diagnostic[] {
-  return [
-    ...outcome.builds.flatMap((b) => b.diagnostics),
-    ...(outcome.check?.diagnostics ?? []),
-    ...(outcome.simulation?.diagnostics ?? []),
-    ...(outcome.synthesis?.diagnostics ?? []),
-    ...(outcome.schematic?.diagnostics ?? []),
-    ...(outcome.learn?.diagnostics ?? []),
-    ...(outcome.fpga?.diagnostics ?? []),
-    ...(outcome.fpga_program?.diagnostics ?? []),
-  ];
-}
-
-/** O resumo final de um fluxo: o resultado de cada etapa com o marcador, e
- * embaixo dele o que ela produziu. */
-function writeOutcome(outcome: FlowOutcome): void {
-  let stage = FLOW_CHANNEL[outcome.flow];
-  lastBlock = null;
-  const failedBuild = outcome.builds.find((b) => b.status !== 'succeeded');
-  if (failedBuild && outcome.flow !== 'build') {
-    const phase = {
-      check: 'flowName.check',
-      simulate: 'flowName.simulate',
-      synthesize: 'flowName.synthesize',
-      fpga_build: 'flowName.fpga_build',
-    }[outcome.flow as 'check' | 'simulate' | 'synthesize' | 'fpga_build'];
-    stage = failedBuild.failed_step ? STEP_CHANNEL[failedBuild.failed_step as Step] : 'cmm';
-    if (phase) write(stage, fmt.attention('warning', t('console.notRun', { phase: t(phase as Key), name: failedBuild.processor })));
-  }
-  if (outcome.check) {
-    const c = outcome.check;
-    writeResult(
-      stage,
-      c.status,
-      t('console.checkTitle', {
-        targets: c.targets.join(', ') || '-',
-        status: statusText(c.status),
-        time: formatDuration(c.duration_ms),
-      }),
-    );
-  }
-  if (outcome.simulation) {
-    const s = outcome.simulation;
-    writeQuietFailure(s.steps, s.failed_step);
-    writeResult(
-      stage,
-      s.status,
-      t(s.fast ? 'console.fastSimTitle' : 'console.simTitle', {
-        top: s.top,
-        simulator: simulatorLabel(s.simulator),
-        status: statusText(s.status),
-        time: formatDuration(s.duration_ms),
-      }),
-    );
-    // A simulação rápida não escreve os valores das portas, como o Fast Sim
-    // da AURORA antiga: com 25 milhões de clocks, eram 4 milhões de números
-    // numa linha só. Eles ficam no output_<n>.txt e na aba do processador
-    // (o backend nem os repassa, flows.rs); aqui só sai a porta ilegível.
-    for (const port of outcome.outputs) {
-      if (s.fast && !port.error) continue;
-      const text = t('console.output', { port: port.port, values: port.error ? port.error.message : port.values.join(' ') });
-      write(stage, port.error ? fmt.item('error', text) : fmt.detail(text), !!port.error);
-    }
-    // cocotb: um teste por linha e quantos passaram; a falha vem com a linha
-    // do .py, que também está nos problemas.
-    if (s.tests) {
-      for (const c of s.tests.cases) {
-        const where = c.status === 'failed' && c.file ? ` (${rel(c.file)}${c.line ? `:${c.line}` : ''})` : '';
-        const [key, mark]: [Key, fmt.Outcome] =
-          c.status === 'passed'
-            ? ['console.testPassed', 'ok']
-            : c.status === 'failed'
-              ? ['console.testFailed', 'error']
-              : ['console.testSkipped', 'skipped'];
-        write(stage, fmt.item(mark, `${t(key, { name: c.name })}${where}`), mark === 'error');
-      }
-      const total = s.tests.passed + s.tests.failed + s.tests.skipped;
-      write(stage, fmt.detail(t('console.testsSummary', { passed: s.tests.passed, total })));
-    }
-    for (const missing of s.missing_inputs) write(stage, fmt.attention('warning', t('console.missingInput', { path: rel(missing) })));
-    if (s.status === 'timed_out') write(stage, fmt.attention('warning', t('console.timedOutHint')));
-    if (s.waveform) write(stage, fmt.note(t('console.waveformAt', { path: rel(s.waveform.path) })));
-  }
-  if (outcome.synthesis) {
-    const s = outcome.synthesis;
-    writeResult(stage, s.status, t('console.synthTitle', { top: s.top, status: statusText(s.status), time: formatDuration(s.duration_ms) }));
-  }
-  if (outcome.schematic) {
-    const s = outcome.schematic;
-    writeResult(
-      stage,
-      s.status,
-      t('console.schematicTitle', { module: s.module, status: statusText(s.status), time: formatDuration(s.duration_ms) }),
-    );
-  }
-  if (outcome.fpga) {
-    const f = outcome.fpga;
-    writeResult(
-      stage,
-      f.status,
-      t('console.fpgaTitle', { top: f.top, board: f.board, status: statusText(f.status), time: formatDuration(f.duration_ms) }),
-    );
-    for (const note of f.notes) write(stage, fmt.attention('warning', t('console.note', { note })));
-    // Os erros e avisos do Quartus já passaram ao vivo; o tempo não
-    // atendido não reprova a compilação, mas precisa ser visto.
-    if (f.timing && !f.timing.met) write(stage, fmt.attention('warning', t('console.fpgaTimingNotMet')));
-    if (f.bitstream) write(stage, fmt.note(t('console.fpgaBitstream', { path: rel(f.bitstream) })));
-  }
-  if (outcome.fpga_program) {
-    const p = outcome.fpga_program;
-    writeResult(
-      stage,
-      p.status,
-      t('console.programTitle', { board: p.board, cable: p.cable, status: statusText(p.status), time: formatDuration(p.duration_ms) }),
-    );
-    // O aviso de .sof velho não vem das linhas ao vivo do Quartus.
-    writeDiagnostics(stage, p.diagnostics.filter((d) => !d.raw));
-  }
-  if (outcome.wave) {
-    write(stage, fmt.note(t('console.waveOpened', { pid: outcome.wave.pid, path: rel(outcome.wave.waveform) })));
-    for (const processor of outcome.wave.outdated) {
-      write(stage, fmt.attention('warning', `${processor}: ${t('wave.outdated')}`));
-    }
-  }
-  if (outcome.wave_tab) {
-    write(stage, fmt.note(t('console.waveTab', { path: rel(outcome.wave_tab) })));
-  }
-  if (outcome.wave_error) {
-    write(stage, fmt.attention('error', t('console.waveError', { error: outcome.wave_error.message })), true);
-  }
-  if (outcome.flow === 'build' && outcome.builds.length === 0) {
-    stage = 'cmm';
-    write(stage, fmt.detail(t('console.noProcessors')));
-  }
-  if (outcome.learn) {
-    const g = outcome.learn;
-    const verdict: fmt.Outcome = g.verdict === 'solved' ? 'ok' : g.verdict === 'cancelled' ? 'warning' : 'error';
-    write(
-      stage,
-      fmt.result(
-        verdict,
-        t('console.learnTitle', { exercise: g.exercise, verdict: t(`learn.short.${g.verdict}` as Key), time: formatDuration(g.duration_ms) }),
-      ),
-      verdict === 'error',
-    );
-    for (const o of g.outputs.filter((o) => o.mismatches > 0)) {
-      const text = t('console.learnOutput', { output: o.name, wrong: o.mismatches, samples: g.samples, first: o.first_ns ?? '-' });
-      write(stage, fmt.item('error', text.trim()), true);
-    }
-    // O contraexemplo: as entradas e as saídas que erraram na primeira amostra errada.
-    const first = g.counterexample;
-    if (first) {
-      const inputs = first.inputs.map((i) => `${i.name} = ${i.text}`).join(', ');
-      write(stage, fmt.detail(t('console.learnFirst', { time: first.time_ns, inputs }).trim()), true);
-      for (const o of first.outputs.filter((o) => o.wrong)) {
-        const text = t('console.learnFirstOutput', { output: o.name, expected: o.expected, actual: o.actual });
-        write(stage, fmt.item('error', text.trim()), true);
-      }
-    }
-    writeDiagnostics(stage, g.diagnostics);
-  }
-  if (outcome.report) write(stage, fmt.note(t('console.report', { id: outcome.report })));
-  if (outcome.report_error) write(stage, fmt.attention('warning', t('console.reportError', { error: outcome.report_error })));
-}
-
-/** O status que resume um fluxo, para a barra de status. */
-function outcomeStatus(outcome: FlowOutcome): Status {
-  const failedBuild = outcome.builds.find((b) => b.status !== 'succeeded');
-  if (failedBuild) return failedBuild.status as Status;
-  if (outcome.learn) return outcome.learn.verdict === 'cancelled' ? 'cancelled' : outcome.succeeded ? 'succeeded' : 'failed';
-  return (outcome.fpga_program?.status ??
-    outcome.fpga?.status ??
-    outcome.schematic?.status ??
-    outcome.synthesis?.status ??
-    outcome.simulation?.status ??
-    outcome.check?.status ??
-    (outcome.succeeded ? 'succeeded' : 'failed')) as Status;
 }
 
 /** O que a CLI escreve no JSON quando o comando não roda. */
@@ -681,8 +274,7 @@ export const useJobs = create<JobsState>((set, get) => ({
     // Uma rodada nova no INFO, que vem para a frente agora e não troca de
     // aba até o fim.
     beginRun(runTitle(request));
-    lastBlock = null;
-    quiet = request.flow === 'simulate' && !!request.fast;
+    info.begin(request.flow === 'simulate' && !!request.fast);
     showInfo();
 
     return new Promise<FlowOutcome | null>((resolve) => {
@@ -690,10 +282,9 @@ export const useJobs = create<JobsState>((set, get) => ({
         const durationMs = Date.now() - startedAt;
         if (outcome) {
           const diagnostics = collectDiagnostics(outcome);
-          setDiagnostics(diagnostics.filter((d) => d.severity === 'error' || d.severity === 'warning'));
+          setProblems(diagnostics);
           set({
             running: null,
-            problems: diagnostics,
             outcomes: { ...get().outcomes, [outcome.flow]: outcome },
             synthesis: outcome.synthesis ?? get().synthesis,
             statusByKey: { ...get().statusByKey, [key]: outcome.succeeded ? 'ok' : 'failed' },
@@ -706,7 +297,7 @@ export const useJobs = create<JobsState>((set, get) => ({
               finishedAt: Date.now(),
             },
           });
-          writeOutcome(outcome);
+          info.outcome(outcome);
           if (outcome.schematic_error) {
             write('rtlViewer', fmt.attention('warning', outcome.schematic_error.message));
           }
@@ -776,26 +367,23 @@ export const useJobs = create<JobsState>((set, get) => ({
         switch (message.type) {
           case 'started':
             set({ running: { ...get().running!, id: message.job, command: message.command } });
-            write(START_CHANNEL[request.flow], fmt.command(message.command));
+            // O comando da operação, como na CLI: secundário, só no terminal
+            // da etapa onde ela começa.
+            write(START_CHANNEL[request.flow], fmt.command(message.command), false, true);
             break;
           case 'phase': {
             set({ running: { ...get().running!, phase: message.phase } });
-            lastBlock = null;
-            write(PHASE_CHANNEL[message.phase], fmt.phase(t(phaseKey(message.phase, key))));
+            info.phase(PHASE_CHANNEL[message.phase], t(phaseKey(message.phase, key)));
             break;
           }
           case 'events':
-            message.events.forEach(handleEvent);
+            for (const event of message.events) info.event(event);
             break;
           case 'output_omitted':
-            if (quiet) break;
-            write(
-              channelOf(message.step, message.tool),
-              fmt.note(t('console.outputOmitted', { count: message.lines.toLocaleString() })),
-            );
+            info.outputOmitted(message.step, message.tool, message.lines);
             break;
           case 'build':
-            writeBuild(message.result);
+            info.build(message.result);
             break;
           case 'finished':
             finish(message.outcome as FlowOutcome);

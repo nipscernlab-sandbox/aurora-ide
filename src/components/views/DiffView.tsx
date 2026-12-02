@@ -21,7 +21,7 @@ import { api } from '../../ipc/api';
 import type { FileVersion, Revision } from '../../ipc/aurora-types';
 import type { IpcError } from '../../ipc/types';
 import { useApp } from '../../state/app';
-import { diffSpecOf, useEditor, type Tab } from '../../state/editor';
+import { autoSaveTab, diffSpecOf, useEditor, type Tab } from '../../state/editor';
 import { useGit } from '../../state/git';
 import { learnSession } from '../../state/learnSession';
 import { Button, Empty, IconButton, Spinner } from '../common';
@@ -181,9 +181,7 @@ export function DiffView({ tab }: { tab: Tab }) {
     setEditor(created);
     // Gravar sozinho ao sair do editor, como no MonacoHost.
     const blur = created.getModifiedEditor().onDidBlurEditorText(() => {
-      if (editable.current && useApp.getState().settings?.editor.auto_save && !learnSession.active()) {
-        void useEditor.getState().save(tab.id);
-      }
+      if (editable.current && useApp.getState().settings?.editor.auto_save && !learnSession.active()) autoSaveTab(tab.id);
     });
     return () => {
       blur.dispose();

@@ -970,6 +970,7 @@ export type Response =
   | BoardLayout
   | BoardRun
   | FlowOutcome
+  | WatchSummary
   | WaveOpened1
   | WaveSignals
   | WaveChoiceOutcome
@@ -1291,6 +1292,113 @@ export type Notification =
     }
   | {
       /**
+       * O evento.
+       */
+      event:
+        | {
+            /**
+             * Os arquivos, em ordem; um registrado no `.spf` entra mesmo que
+             * ainda não exista.
+             */
+            inputs: string[];
+            event: 'watching';
+          }
+        | {
+            /**
+             * Os arquivos, em ordem.
+             */
+            paths: string[];
+            event: 'changed';
+          }
+        | {
+            /**
+             * O número da rodada, a partir de 1.
+             */
+            run: number;
+            /**
+             * O que mudou desde a rodada anterior; vazio na primeira, que roda
+             * ao começar.
+             */
+            trigger: string[];
+            event: 'run_started';
+          }
+        | {
+            /**
+             * A rodada.
+             */
+            run: number;
+            /**
+             * A fase.
+             */
+            phase:
+              | 'build'
+              | 'check'
+              | 'hierarchy'
+              | 'simulate'
+              | 'synthesize'
+              | 'schematic'
+              | 'rtl_viewer'
+              | 'wave'
+              | 'learn'
+              | 'fpga'
+              | 'program';
+            event: 'phase';
+          }
+        | {
+            /**
+             * A rodada.
+             */
+            run: number;
+            result: BuildResult2;
+            event: 'built';
+          }
+        | {
+            /**
+             * A rodada.
+             */
+            run: number;
+            /**
+             * O nome da trava ocupada, como em `operation_in_progress` (o
+             * processador ou o projeto); na fila, o do projeto.
+             */
+            operation: string;
+            event: 'blocked';
+          }
+        | {
+            /**
+             * A rodada.
+             */
+            run: number;
+            outcome: FlowOutcome2;
+            event: 'run_finished';
+          }
+        | {
+            /**
+             * A rodada.
+             */
+            run: number;
+            event: 'run_cancelled';
+          }
+        | {
+            /**
+             * A rodada.
+             */
+            run: number;
+            error: ErrorInfo1;
+            event: 'run_error';
+          }
+        | {
+            /**
+             * Por que terminou sem ser pedido: o projeto sumiu. Vazio quando o
+             * [`Control`] cancelou.
+             */
+            error: ErrorInfo | null;
+            event: 'stopped';
+          };
+      type: 'watch';
+    }
+  | {
+      /**
        * O evento, em JSON.
        */
       event: {
@@ -1324,6 +1432,118 @@ export type Phase =
   | 'fpga'
   | 'program';
 /**
+ * O que o watch diz enquanto roda, na ordem em que acontece. Em JSON, com o
+ * tipo em `event`, como os [`Event`]s das ferramentas, e sem nome repetido
+ * entre os dois: `{"event": "run_started", "run": 2, "trigger": ["..."]}`.
+ * Toda rodada que começa ([`WatchEvent::RunStarted`]) termina com
+ * [`WatchEvent::RunFinished`], [`WatchEvent::RunCancelled`] ou
+ * [`WatchEvent::RunError`].
+ *
+ * This interface was referenced by `AuroraSchemas`'s JSON-Schema
+ * via the `definition` "WatchEvent".
+ */
+export type WatchEvent =
+  | {
+      /**
+       * Os arquivos, em ordem; um registrado no `.spf` entra mesmo que
+       * ainda não exista.
+       */
+      inputs: string[];
+      event: 'watching';
+    }
+  | {
+      /**
+       * Os arquivos, em ordem.
+       */
+      paths: string[];
+      event: 'changed';
+    }
+  | {
+      /**
+       * O número da rodada, a partir de 1.
+       */
+      run: number;
+      /**
+       * O que mudou desde a rodada anterior; vazio na primeira, que roda
+       * ao começar.
+       */
+      trigger: string[];
+      event: 'run_started';
+    }
+  | {
+      /**
+       * A rodada.
+       */
+      run: number;
+      /**
+       * A fase.
+       */
+      phase:
+        | 'build'
+        | 'check'
+        | 'hierarchy'
+        | 'simulate'
+        | 'synthesize'
+        | 'schematic'
+        | 'rtl_viewer'
+        | 'wave'
+        | 'learn'
+        | 'fpga'
+        | 'program';
+      event: 'phase';
+    }
+  | {
+      /**
+       * A rodada.
+       */
+      run: number;
+      result: BuildResult2;
+      event: 'built';
+    }
+  | {
+      /**
+       * A rodada.
+       */
+      run: number;
+      /**
+       * O nome da trava ocupada, como em `operation_in_progress` (o
+       * processador ou o projeto); na fila, o do projeto.
+       */
+      operation: string;
+      event: 'blocked';
+    }
+  | {
+      /**
+       * A rodada.
+       */
+      run: number;
+      outcome: FlowOutcome2;
+      event: 'run_finished';
+    }
+  | {
+      /**
+       * A rodada.
+       */
+      run: number;
+      event: 'run_cancelled';
+    }
+  | {
+      /**
+       * A rodada.
+       */
+      run: number;
+      error: ErrorInfo1;
+      event: 'run_error';
+    }
+  | {
+      /**
+       * Por que terminou sem ser pedido: o projeto sumiu. Vazio quando o
+       * [`Control`] cancelou.
+       */
+      error: ErrorInfo | null;
+      event: 'stopped';
+    };
+/**
  * Como um pedido terminou, do ponto de vista de quem o atende.
  *
  * This interface was referenced by `AuroraSchemas`'s JSON-Schema
@@ -1349,7 +1569,7 @@ export type ToolEntry =
       system: boolean;
     }
   | {
-      error: ErrorInfo1;
+      error: ErrorInfo2;
     };
 /**
  * O que um cliente pede. Em JSON, `{"method": "...", "params": {...}}`;
@@ -1744,6 +1964,147 @@ export type Request =
       };
     }
   | {
+      method: 'flow.watch';
+      params: {
+        /**
+         * O projeto.
+         */
+        project: string;
+        /**
+         * O fluxo: `build`, `check` ou `simulate`.
+         */
+        request:
+          | {
+              /**
+               * Os processadores; vazio é todos os do projeto.
+               */
+              processors?: string[];
+              flow: 'build';
+            }
+          | {
+              /**
+               * Só os módulos deste arquivo como raiz.
+               */
+              file?: string | null;
+              /**
+               * Só este processador: o Verilog dele e o testbench que o YANC
+               * gerou, no lugar do projeto.
+               */
+              processor?: string | null;
+              /**
+               * Acrescenta o `verilator --lint-only`.
+               */
+              lint?: boolean;
+              flow: 'check';
+            }
+          | {
+              /**
+               * Só este processador.
+               */
+              processor?: string | null;
+              flow: 'hierarchy';
+            }
+          | {
+              /**
+               * Simula este processador com o testbench do YANC; `None`, a
+               * simulação do projeto.
+               */
+              processor?: string | null;
+              /**
+               * Troca o testbench da simulação do projeto antes de simular
+               * (grava o `.spf`).
+               */
+              testbench?: string | null;
+              /**
+               * Icarus ou Verilator. Na simulação rápida, só vale para um
+               * testbench cocotb.
+               */
+              simulator: 'icarus' | 'verilator' | 'ghdl';
+              /**
+               * A simulação rápida: sem onda, com o testbench Verilog no
+               * Verilator.
+               */
+              fast?: boolean;
+              /**
+               * Prazo do passo `simulate`, em segundos.
+               */
+              timeout_s?: number | null;
+              /**
+               * Abrir a onda se a simulação a entregar, conforme
+               * [`FlowOptions::wave`]. A simulação rápida não tem onda.
+               */
+              open_wave?: boolean;
+              flow: 'simulate';
+            }
+          | {
+              /**
+               * Sintetiza só este processador; `None`, o topo do projeto.
+               */
+              processor?: string | null;
+              /**
+               * Desenha o esquemático (Yosys `show` e Graphviz) depois.
+               */
+              schematic?: boolean;
+              /**
+               * O módulo do esquemático; `None`, o topo da síntese.
+               */
+              module?: string | null;
+              /**
+               * Grava o HTML do RTL viewer ao lado do netlist e o abre conforme
+               * [`FlowOptions::viewer_opener`].
+               */
+              open_viewer?: boolean;
+              flow: 'synthesize';
+            }
+          | {
+              /**
+               * O `hierarchy.json` da síntese.
+               */
+              netlist: string;
+              /**
+               * O módulo.
+               */
+              module: string;
+              /**
+               * Escrever a largura dos barramentos nas arestas.
+               */
+              bus_widths?: boolean;
+              flow: 'schematic';
+            }
+          | {
+              flow: 'fpga_build';
+            }
+          | {
+              /**
+               * O cabo; `None`, o primeiro que o Quartus lista.
+               */
+              cable?: string | null;
+              flow: 'fpga_program';
+            }
+          | {
+              /**
+               * A pasta de exercícios (ou uma pasta dentro dela).
+               */
+              root: string;
+              /**
+               * O exercício.
+               */
+              exercise: string;
+              flow: 'learn';
+            };
+        /**
+         * As opções do watch; sem elas, as padrão, com o comando da CLI
+         * equivalente (`aurora sim -p soma --fast --watch`).
+         */
+        options?: WatchOptions | null;
+        /**
+         * Quantos bytes do `stdout` e do `stderr` de cada passo vão no
+         * resultado de cada rodada (`run_finished`), do fim; sem isso, tudo.
+         */
+        step_output_limit?: number | null;
+      };
+    }
+  | {
       method: 'flow.command';
       params: {
         /**
@@ -2035,6 +2396,19 @@ export type Request =
          * Os identificadores (do plano).
          */
         ids: string[];
+      };
+    }
+  | {
+      method: 'history.set_recording';
+      params: {
+        /**
+         * O projeto.
+         */
+        project: string;
+        /**
+         * Gravar.
+         */
+        enabled: boolean;
       };
     }
   | {
@@ -2622,6 +2996,16 @@ export type Request =
   | {
       method: 'github.logout';
     };
+/**
+ * Uma linha do `--events` com `--watch`: um evento do watch, um evento das
+ * ferramentas de uma rodada ou, na última linha, o resultado (o resumo do
+ * watch, ou o erro que o parou). Os dois tipos de evento têm o tipo em
+ * `event`, sem nome repetido entre eles.
+ *
+ * This interface was referenced by `AuroraSchemas`'s JSON-Schema
+ * via the `definition` "WatchLine".
+ */
+export type WatchLine = WatchEvent | Event | ResultLine;
 
 /**
  * O que [`Project::add_hdl`] fez com um arquivo.
@@ -4225,6 +4609,60 @@ export interface FlowOptions {
    * de clocks escrevia 4 milhões deles, 30 MiB de JSON.
    */
   port_values_limit?: number | null;
+  /**
+   * Se esta rodada grava relatório no histórico: `None` segue a chave do
+   * projeto ([`history::recording`](crate::history::recording));
+   * `Some(false)` não grava, como o `--no-report` da CLI; `Some(true)`
+   * grava mesmo com a chave desligada.
+   */
+  report?: boolean | null;
+}
+/**
+ * Como o watch roda cada rodada. [`WatchOptions::new`] e os campos ausentes
+ * em JSON têm os padrões ditos em cada campo.
+ *
+ * This interface was referenced by `AuroraSchemas`'s JSON-Schema
+ * via the `definition` "WatchOptions".
+ */
+export interface WatchOptions {
+  /**
+   * O comando de cada rodada, para o resultado e para o relatório
+   * ([`FlowOptions::command`]): `aurora sim -p soma --fast --watch`.
+   */
+  command: string;
+  /**
+   * Quanto esperar sem gravação nova antes de rodar, em milissegundos.
+   * Padrão: 300.
+   */
+  debounce_ms?: number;
+  /**
+   * Se as rodadas gravam relatório ([`FlowOptions::report`]). Padrão:
+   * `false`, qualquer que seja a chave do projeto, porque uma rodada por
+   * gravação encheria o histórico; `true` grava; `null` segue a chave.
+   */
+  report?: boolean | null;
+  /**
+   * O prazo da simulação de cada rodada, em segundos, quando o pedido não
+   * traz o dele (`timeout_s`): um testbench sem `$finish` termina como
+   * `timed_out` em vez de prender o watch. Padrão: 60; `null`, sem prazo.
+   * A compilação não tem prazo: interromper a do Verilator faria a
+   * próxima recomeçar do zero.
+   */
+  run_timeout_s?: number | null;
+  /**
+   * Repassar ao [`Control`] as linhas que as ferramentas escrevem
+   * ([`Event::Output`]). Padrão: `false`, como a simulação rápida calada
+   * da AURORA IDE: o começo e o fim de cada passo passam, as linhas não, e
+   * o `vvp` nem as escreve uma a uma. O fim da saída de cada passo vem no
+   * resultado de qualquer jeito.
+   */
+  output?: boolean;
+  /**
+   * Quantos valores de cada porta de saída o resultado leva
+   * ([`FlowOptions::port_values_limit`]). Padrão: 0, só a contagem;
+   * `null`, todos.
+   */
+  port_values_limit?: number | null;
 }
 /**
  * O pedido de [`open_wave`].
@@ -4442,6 +4880,11 @@ export interface ProjectStatus {
    * ([`Project::issues`]).
    */
   issues: ProjectIssue[];
+  /**
+   * Os fluxos gravam relatório neste projeto: a chave do histórico
+   * ([`history::recording`](crate::history::recording)).
+   */
+  reports_enabled: boolean;
 }
 /**
  * Um processador, com o que uma interface precisa saber dele além do
@@ -5406,7 +5849,9 @@ export interface FlowOutcome {
    */
   wave_error: ErrorInfo | null;
   /**
-   * O relatório gravado no histórico (`run-000042`).
+   * O relatório gravado no histórico (`run-000042`). Vazio também quando
+   * a rodada não grava ([`FlowOptions::report`] e a chave do projeto),
+   * sem `report_error`.
    */
   report: string | null;
   /**
@@ -5962,6 +6407,20 @@ export interface Quartus2 {
   version?: string | null;
 }
 /**
+ * `flow.watch`.
+ */
+export interface WatchSummary {
+  /**
+   * Quantas rodadas começaram.
+   */
+  runs: number;
+  /**
+   * Como terminou a última rodada que foi até o fim
+   * ([`WatchEvent::RunFinished`]); vazio se nenhuma foi.
+   */
+  last: Status | null;
+}
+/**
  * A onda aberta no surfer-aurora, que continua aberto depois.
  */
 export interface WaveOpened1 {
@@ -6045,7 +6504,7 @@ export interface WaveSignals {
    */
   unknown: string[];
   /**
-   * Como a elaboração terminou.
+   * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
    */
   status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
   /**
@@ -8086,6 +8545,11 @@ export interface ProjectStatus1 {
    * ([`Project::issues`]).
    */
   issues: ProjectIssue[];
+  /**
+   * Os fluxos gravam relatório neste projeto: a chave do histórico
+   * ([`history::recording`](crate::history::recording)).
+   */
+  reports_enabled: boolean;
 }
 /**
  * Os arquivos que o build de um processador gera, pelo papel. Só entram os
@@ -8478,7 +8942,9 @@ export interface FlowOutcome1 {
    */
   wave_error: ErrorInfo | null;
   /**
-   * O relatório gravado no histórico (`run-000042`).
+   * O relatório gravado no histórico (`run-000042`). Vazio também quando
+   * a rodada não grava ([`FlowOptions::report`] e a chave do projeto),
+   * sem `report_error`.
    */
   report: string | null;
   /**
@@ -8500,6 +8966,23 @@ export interface FlowOutcome1 {
   learn: {
     [k: string]: unknown | undefined;
   };
+}
+/**
+ * O fim do watch.
+ *
+ * This interface was referenced by `AuroraSchemas`'s JSON-Schema
+ * via the `definition` "WatchSummary".
+ */
+export interface WatchSummary1 {
+  /**
+   * Quantas rodadas começaram.
+   */
+  runs: number;
+  /**
+   * Como terminou a última rodada que foi até o fim
+   * ([`WatchEvent::RunFinished`]); vazio se nenhuma foi.
+   */
+  last: Status | null;
 }
 /**
  * A árvore de sinais do testbench do projeto, para escolher o que a onda
@@ -8537,7 +9020,7 @@ export interface WaveSignals1 {
    */
   unknown: string[];
   /**
-   * Como a elaboração terminou.
+   * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
    */
   status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
   /**
@@ -9528,6 +10011,231 @@ export interface Frame {
   png: string;
 }
 /**
+ * O resultado de [`build`]. Ver o módulo `pipeline` para os campos comuns a
+ * toda operação.
+ *
+ * Em JSON (resumido):
+ *
+ * ```json
+ * { "processor": "soma", "language": "cmm", "status": "succeeded",
+ *   "failed_step": null, "frequency_mhz": 100, "clocks": 2000,
+ *   "steps": [ { "step": "compile", "tool": "cmmcomp", "...": "..." } ],
+ *   "diagnostics": [],
+ *   "artifacts": [ { "kind": "verilog", "path": "/p/soma/soma/soma.v",
+ *                    "required": true, "fresh": true } ] }
+ * ```
+ */
+export interface BuildResult2 {
+  /**
+   * O processador compilado.
+   */
+  processor: string;
+  /**
+   * A linguagem do fonte, que decidiu o pipeline.
+   */
+  language: 'cmm' | 'cpp';
+  /**
+   * Como o build terminou.
+   */
+  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  /**
+   * O passo que falhou ou quebrou, quando for o caso.
+   */
+  failed_step: Step | null;
+  /**
+   * A frequência usada (do `.spf` ou de [`BuildOptions`]).
+   */
+  frequency_mhz: number;
+  /**
+   * Os clocks usados (do `.spf` ou de [`BuildOptions`]).
+   */
+  clocks: number;
+  /**
+   * Um relatório por compilador executado: `compile` e `assemble`
+   * ([`build_steps`]).
+   */
+  steps: StepReport[];
+  /**
+   * Todas as mensagens de todos os passos, na ordem em que saíram. Hoje
+   * os compiladores param no primeiro erro, mas a API já é uma lista.
+   */
+  diagnostics: Diagnostic[];
+  /**
+   * Obrigatórios, na pasta de saída: `<nome>.asm`, `<nome>.v`,
+   * `<nome>_data.mif`, `<nome>_inst.mif` e o testbench `<nome>_tb.v`.
+   * Intermediários (`pc_<nome>_mem.txt`, `src_lines.txt`,
+   * `trad_opcode.txt`, `prog_log.txt`, `app_log.txt`), quando existem.
+   */
+  artifacts: Artifact[];
+  /**
+   * Quanto o build levou, do começo ao fim, em milissegundos.
+   */
+  duration_ms: number;
+}
+/**
+ * O resultado do fluxo.
+ */
+export interface FlowOutcome2 {
+  /**
+   * O fluxo ([`FlowRequest::name`]).
+   */
+  flow: string;
+  /**
+   * O comando equivalente ([`FlowOptions::command`]).
+   */
+  command: string;
+  /**
+   * Como terminou: o pior entre as fases que rodaram. `Cancelled` se o
+   * cancelamento foi pedido; `TimedOut` se a simulação estourou o prazo;
+   * `Failed` se alguma fase falhou (inclusive um build de `Build`, que
+   * compila todos); senão `Succeeded`.
+   */
+  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  /**
+   * `status == Succeeded`.
+   */
+  succeeded: boolean;
+  /**
+   * Os builds feitos antes (ou o próprio build).
+   */
+  builds: BuildResult[];
+  /**
+   * O que esses builds geraram e entrou no `.spf` agora.
+   */
+  registered: AddedFile[];
+  /**
+   * O resultado da verificação.
+   */
+  check: CheckResult | null;
+  /**
+   * Com `lint`, o componente do Verilator que falta quando nenhum passo
+   * dele rodou: para a interface sugerir a instalação.
+   */
+  lint_missing: string | null;
+  /**
+   * A hierarquia.
+   */
+  hierarchy: HierarchyResult | null;
+  /**
+   * Na hierarquia sem processador: os processadores com fonte e sem
+   * build, que ficaram de fora.
+   */
+  not_built: string[];
+  /**
+   * O resultado da simulação.
+   */
+  simulation: SimulationResult | null;
+  /**
+   * Os valores de cada porta de saída do processador simulado (só com
+   * processador e sucesso), até [`FlowOptions::port_values_limit`] por
+   * porta.
+   */
+  outputs: FlowPortValues[];
+  /**
+   * O resultado da síntese.
+   */
+  synthesis: SynthesisResult | null;
+  /**
+   * O resultado do esquemático.
+   */
+  schematic: SchematicResult | null;
+  /**
+   * Por que o esquemático não foi desenhado depois da síntese (o módulo
+   * pedido não está no netlist, `module_not_found`); a síntese vale.
+   */
+  schematic_error: ErrorInfo | null;
+  /**
+   * O HTML do RTL viewer, gravado ao lado do netlist.
+   */
+  rtl_viewer: string | null;
+  /**
+   * Por que o RTL viewer não saiu (a síntese vale).
+   */
+  rtl_viewer_error: ErrorInfo | null;
+  /**
+   * A onda aberta no surfer-aurora.
+   */
+  wave: WaveOpened | null;
+  /**
+   * Por que a onda não abriu (a simulação vale).
+   */
+  wave_error: ErrorInfo | null;
+  /**
+   * O relatório gravado no histórico (`run-000042`). Vazio também quando
+   * a rodada não grava ([`FlowOptions::report`] e a chave do projeto),
+   * sem `report_error`.
+   */
+  report: string | null;
+  /**
+   * Por que o relatório não foi gravado (o fluxo não falha por isso).
+   */
+  report_error: string | null;
+  /**
+   * A compilação para a placa.
+   */
+  fpga: FpgaBuildResult | null;
+  /**
+   * A gravação na placa.
+   */
+  fpga_program: FpgaProgramResult | null;
+  /**
+   * A correção de um exercício (`learn`): o `Grade` do aurora-learn, em
+   * JSON (o core não conhece o tipo).
+   */
+  learn: {
+    [k: string]: unknown | undefined;
+  };
+}
+/**
+ * Um [`AuroraError`] pronto para atravessar uma fronteira: o JSON da CLI, a
+ * mensagem do Studio para a interface, a resposta do `aurora serve`. É o que
+ * o código, o texto e os campos da variante viram quando o enum não vai.
+ *
+ * ```json
+ * { "code": "processor_not_found",
+ *   "message": "No processor 'x' in the project (available: soma, filtro)",
+ *   "data": { "name": "x", "available": ["soma", "filtro"] } }
+ * ```
+ *
+ * A dica de cada interface (o comando `aurora` que resolve, o botão do
+ * Studio) não mora aqui: a mensagem do Core é neutra, e quem mostra decide
+ * pelo `code`. Um erro que não é do Core (o `busy` do Studio, o `cli` da
+ * CLI) usa o mesmo tipo com [`ErrorInfo::new`] e um código próprio.
+ *
+ * ```
+ * use aurora_core::{ErrorInfo, AuroraError};
+ *
+ * let info = ErrorInfo::from(AuroraError::ProcessorExists("soma".into()));
+ * assert_eq!(info.code, "processor_exists");
+ * assert_eq!(info.data.unwrap()["name"], "soma");
+ * ```
+ */
+export interface ErrorInfo1 {
+  /**
+   * O identificador estável: [`AuroraError::code`], ou um código de quem
+   * chamou (`busy`, `cli`), sempre em `snake_case`.
+   */
+  code: string;
+  /**
+   * O texto do erro, em inglês, pronto para mostrar.
+   */
+  message: string;
+  /**
+   * O que fazer, quando quem mostra sabe: o comando `aurora` que resolve,
+   * na CLI. O core não o preenche; a mensagem dele é neutra. Omitido no
+   * JSON quando não há.
+   */
+  hint?: string | null;
+  /**
+   * Os campos estruturados da variante, quando ela os tem
+   * ([`AuroraError::data`]): `available`, `files`, `name`, `value`,
+   * `reason`, `path`, `component`. Omitido no JSON quando não há.
+   */
+  data?: {
+    [k: string]: unknown | undefined;
+  };
+}
+/**
  * O estado da placa virtual, cerca de 30 vezes por segundo.
  *
  * This interface was referenced by `AuroraSchemas`'s JSON-Schema
@@ -9647,7 +10355,7 @@ export interface PortValues {
  * assert_eq!(info.data.unwrap()["name"], "soma");
  * ```
  */
-export interface ErrorInfo1 {
+export interface ErrorInfo2 {
   /**
    * O identificador estável: [`AuroraError::code`], ou um código de quem
    * chamou (`busy`, `cli`), sempre em `snake_case`.
@@ -9729,7 +10437,8 @@ export interface BuildReport {
   registered: AddedFile[];
   /**
    * O relatório gravado no histórico do projeto (`run-000042`), para
-   * `aurora report show`; `null` se nada rodou ou se não pôde ser gravado.
+   * `aurora report show`; `null` se nada rodou, se não pôde ser gravado
+   * ou se a rodada não grava (`--no-report`, `aurora report off`).
    */
   report: string | null;
 }
@@ -9743,7 +10452,8 @@ export interface CheckReport {
   check: CheckResult1;
   /**
    * O relatório gravado no histórico do projeto (`run-000042`), para
-   * `aurora report show`; `null` se nada rodou ou se não pôde ser gravado.
+   * `aurora report show`; `null` se nada rodou, se não pôde ser gravado
+   * ou se a rodada não grava (`--no-report`, `aurora report off`).
    */
   report: string | null;
 }
@@ -9825,7 +10535,7 @@ export interface ConvertReport {
  * via the `definition` "ErrorReport".
  */
 export interface ErrorReport {
-  error: ErrorInfo2;
+  error: ErrorInfo3;
 }
 /**
  * Um [`AuroraError`] pronto para atravessar uma fronteira: o JSON da CLI, a
@@ -9851,7 +10561,7 @@ export interface ErrorReport {
  * assert_eq!(info.data.unwrap()["name"], "soma");
  * ```
  */
-export interface ErrorInfo2 {
+export interface ErrorInfo3 {
   /**
    * O identificador estável: [`AuroraError::code`], ou um código de quem
    * chamou (`busy`, `cli`), sempre em `snake_case`.
@@ -10444,6 +11154,27 @@ export interface ReportListReport {
    * Os relatórios, até o `--limit`.
    */
   reports: RunSummary[];
+  /**
+   * Os fluxos gravam relatório neste projeto: a chave de `aurora report
+   * on` e `aurora report off`.
+   */
+  recording: boolean;
+}
+/**
+ * `aurora report on` e `aurora report off`: a chave do projeto.
+ *
+ * This interface was referenced by `AuroraSchemas`'s JSON-Schema
+ * via the `definition` "ReportRecordingReport".
+ */
+export interface ReportRecordingReport {
+  /**
+   * Os fluxos gravam relatório neste projeto, agora.
+   */
+  enabled: boolean;
+  /**
+   * A chave mudou; `false` se já estava assim.
+   */
+  changed: boolean;
 }
 /**
  * `aurora report` e `aurora report show`: um relatório guardado.
@@ -10521,7 +11252,8 @@ export interface SimReport {
   surfer_pid: number | null;
   /**
    * O relatório gravado no histórico do projeto (`run-000042`), para
-   * `aurora report show`; `null` se nada rodou ou se não pôde ser gravado.
+   * `aurora report show`; `null` se nada rodou, se não pôde ser gravado
+   * ou se a rodada não grava (`--no-report`, `aurora report off`).
    */
   report: string | null;
 }
@@ -10589,6 +11321,11 @@ export interface StatusReport {
    * topo fora da lista, processador com nome que não compila.
    */
   issues: ProjectIssue[];
+  /**
+   * Os fluxos gravam relatório neste projeto (`aurora report on` e
+   * `aurora report off`).
+   */
+  reports_enabled: boolean;
 }
 /**
  * `aurora synth`.
@@ -10623,7 +11360,8 @@ export interface SynthReport {
   rtl_viewer: string | null;
   /**
    * O relatório gravado no histórico do projeto (`run-000042`), para
-   * `aurora report show`; `null` se nada rodou ou se não pôde ser gravado.
+   * `aurora report show`; `null` se nada rodou, se não pôde ser gravado
+   * ou se a rodada não grava (`--no-report`, `aurora report off`).
    */
   report: string | null;
 }

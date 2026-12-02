@@ -1,12 +1,27 @@
-// O formato das linhas do INFO e dos terminais de etapa.
+// O formato das linhas do INFO, do console do watch e dos terminais de etapa.
 //
 // A cor só diz como uma coisa terminou: vermelho é erro, amarelo é aviso e
 // verde é sucesso, sempre num marcador (✗, !, ✓) ou na palavra de gravidade
 // de uma mensagem, nunca na linha inteira; o marcador tem forma própria, e
 // quem não distingue as cores lê do mesmo jeito. O negrito marca o começo da
-// rodada e de cada fase; o apagado, o que é secundário (o comando, o nome da
-// ferramenta, onde ficou um arquivo). O que uma ferramenta escreve sai como
-// ela escreveu, recuado embaixo do nome dela:
+// rodada e de cada fase. O que uma ferramenta escreve sai como ela escreveu,
+// recuado embaixo da fase:
+//
+//   ── Simulação · 14:02:31 ────────────────────────
+//   ▸ Compilando processadores (YANC)
+//       (o que o cmmcomp escreveu)
+//   ✓ Build de soma (C±, 100 MHz, 2000 clocks): terminou em 155 ms
+//   ▸ Simulando
+//       (o $display do testbench)
+//   ✓ Simulação de soma_tb (Icarus): terminou em 524 ms
+//       Saída 0: 55
+//   ── ✓ Terminou em 0,7 s · erros: 0, avisos: 0 ───
+//
+// O apagado é o secundário: o comando (`command`), o nome de quem escreve
+// as linhas seguintes (`block`) e onde ficou um arquivo (`note`). Ele vai só
+// para os terminais de etapa, que mostram a etapa inteira; o INFO e o
+// console do watch não o recebem (state/rounds.ts, `Sink`). No terminal C±,
+// a mesma rodada sai assim:
 //
 //   ── Simulação · 14:02:31 ────────────────────────
 //   $ aurora-ide sim -p soma
@@ -14,13 +29,6 @@
 //     cmmcomp
 //       (o que o cmmcomp escreveu)
 //   ✓ Build de soma (C±, 100 MHz, 2000 clocks): terminou em 155 ms
-//   ▸ Simulando
-//     saída do testbench
-//       (o $display do testbench)
-//   ✓ Simulação de soma_tb (Icarus): terminou em 524 ms
-//       Saída 0: 55
-//       Relatório run-000042 gravado no histórico
-//   ── ✓ Terminou em 0,7 s · erros: 0, avisos: 0 ───
 
 import type { Status } from '../ipc/aurora-types';
 
@@ -61,9 +69,11 @@ export function header(title: string): string {
   return `${BOLD}${RULE}${RULE} ${title} ${RULE.repeat(24)}${RESET}`;
 }
 
-/** O fim de uma rodada, com o marcador de como ela terminou. */
+/** O fim de uma rodada, com o marcador de como ela terminou. Os traços são
+ * da cor do texto, como os do cabeçalho: o fim sai no INFO e no console do
+ * watch, que não têm apagado. */
 export function footer(outcome: Outcome, text: string): string {
-  return `${DIM}${RULE}${RULE}${RESET} ${MARKS[outcome]} ${text} ${DIM}${RULE.repeat(24)}${RESET}`;
+  return `${RULE}${RULE} ${MARKS[outcome]} ${text} ${RULE.repeat(24)}`;
 }
 
 /** O comando que o Studio rodou, como na CLI. */

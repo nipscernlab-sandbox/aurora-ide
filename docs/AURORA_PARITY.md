@@ -94,7 +94,7 @@ próximas sessões.
 | TCMD (shell real) | Feito | aba Terminal: o shell do usuário (no Windows, o PowerShell ou o `cmd.exe`, pela preferência `terminal_shell`), com o `aurora` no `PATH` |
 | THTEST (teste de hardware) | Depende da AURORA | não implementado na AURORA (API.md, seção 10) |
 | Links `arquivo:linha` clicáveis | Feito | |
-| Modo verboso | Feito | preferência: mostra o comando de cada passo e as mensagens `info` |
+| Modo verboso | Feito | preferência: mostra o comando de cada passo e as mensagens `info` nos terminais de etapa (o INFO não tem linhas em cinza) |
 | Painel de problemas | Feito | aba Problemas, com filtro; diagnósticos também viram marcadores no editor |
 | Filtros por tipo de linha com contagem, nos consoles | Parcial | no painel Problemas; o INFO mostra a contagem de erros e avisos no fim de cada rodada, e os terminais de etapa separam a saída por etapa |
 | Exportar log | Fase 2 | |

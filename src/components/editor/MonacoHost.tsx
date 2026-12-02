@@ -9,7 +9,7 @@ import { setGroupEditor } from '../../editor/host';
 import { getModel, monaco, setMonacoTheme } from '../../editor/monaco';
 import { setVimMode, showVimStatus } from '../../editor/vim';
 import { useApp } from '../../state/app';
-import { fileTabId, useEditor } from '../../state/editor';
+import { autoSaveTab, fileTabId, useEditor } from '../../state/editor';
 import { useLayout } from '../../state/layout';
 import { learnSession } from '../../state/learnSession';
 
@@ -67,9 +67,7 @@ export function MonacoHost({ path, group }: { path: string; group: string }) {
       report();
     });
     const blur = editor.onDidBlurEditorText(() => {
-      if (autoSave() && currentPath.current) {
-        void useEditor.getState().save(fileTabId(currentPath.current));
-      }
+      if (autoSave() && currentPath.current) autoSaveTab(fileTabId(currentPath.current));
     });
     return () => {
       cursor.dispose();
@@ -89,7 +87,7 @@ export function MonacoHost({ path, group }: { path: string; group: string }) {
     if (!editor) return;
     if (currentPath.current && currentPath.current !== path) {
       viewStates.set(currentPath.current, editor.saveViewState());
-      if (autoSave()) void useEditor.getState().save(fileTabId(currentPath.current));
+      if (autoSave()) autoSaveTab(fileTabId(currentPath.current));
     }
     const model = getModel(path);
     editor.setModel(model);

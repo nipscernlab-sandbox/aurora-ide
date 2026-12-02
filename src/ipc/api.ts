@@ -73,6 +73,7 @@ import type {
   TextFile,
   ToolchainInfo,
   VboardMessage,
+  WatchMessage,
   WaveOpened,
   WaveTab,
 } from './types';
@@ -266,6 +267,9 @@ export const api = {
     planCleanup: (cleanup: CleanupRequest) =>
       aurora<string[]>('history.plan_cleanup', { cleanup: cleanupOf(cleanup) }),
     clean: (ids: string[]) => aurora<CleanReport>('history.clean', { ids }),
+    /** Liga ou desliga a gravação de relatórios no projeto; `true` se a
+     * chave mudou. */
+    setRecording: (enabled: boolean) => aurora<boolean>('history.set_recording', { enabled }),
   },
   /** Os exercícios do `aurora learn` (commands/learn.rs); a correção é o fluxo `learn`. */
   learn: {
@@ -378,6 +382,22 @@ export const api = {
     },
     input: (run: number, input: BoardInput) => aurora<void>('vboard.input', { run, input }),
     stop: (run: number) => call<void>('vboard_stop', { run }),
+  },
+
+  /** O modo watch: o fluxo `request` de novo a cada gravação dos arquivos
+   * que ele lê, pelo `flow.watch` do servidor, num canal próprio
+   * (`watch.rs`), fora das operações. */
+  watch: {
+    /** Liga; as mensagens chegam em `onMessage`, começando por `started`
+     * (com o `run` que o `stop` cita) e terminando em `finished` ou
+     * `failed`. */
+    start: (request: FlowRequest, onMessage: (m: WatchMessage) => void) => {
+      const channel = new Channel<WatchMessage>();
+      channel.onmessage = onMessage;
+      return call<void>('watch_start', { request, channel });
+    },
+    /** Desliga: a rodada em andamento para, e o `finished` vem pelo canal. */
+    stop: (run: number) => call<void>('watch_stop', { run }),
   },
 
   toolchain: {

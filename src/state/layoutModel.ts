@@ -4,7 +4,7 @@
 // mesmas funções.
 //
 // Três regiões fixas, como no VS Code: a barra lateral esquerda, a direita e
-// o painel (embaixo ou à direita do editor). Cada uma das dezessete vistas fica
+// o painel (embaixo ou à direita do editor). Cada uma das dezoito vistas fica
 // em exatamente uma delas e pode ir para qualquer outra. O editor e as abas de
 // vista (Preferências, Wave, Esquemático) ficam no centro, fora disso.
 //
@@ -25,8 +25,9 @@ import type { Feature } from '../ipc/aurora-types';
 export const CONSOLE_CHANNELS = ['cmm', 'asm', 'verilog', 'wave', 'rtlViewer', 'fpga'] as const;
 export type ConsoleChannel = (typeof CONSOLE_CHANNELS)[number];
 
-/** Um console: o INFO, com a saída de todas as etapas, ou o de uma etapa. */
-export type ConsoleId = 'info' | ConsoleChannel;
+/** Um console: o INFO, com a saída de todas as etapas, o de uma etapa, ou o
+ * do modo watch, na vista Watch. */
+export type ConsoleId = 'info' | 'watch' | ConsoleChannel;
 
 export function isConsoleChannel(value: unknown): value is ConsoleChannel {
   return typeof value === 'string' && (CONSOLE_CHANNELS as readonly string[]).includes(value);
@@ -35,6 +36,7 @@ export function isConsoleChannel(value: unknown): value is ConsoleChannel {
 export const VIEW_IDS = [
   'explorer',
   'flow',
+  'watch',
   'search',
   'git',
   'reports',
@@ -70,6 +72,7 @@ export interface ViewInfo {
 export const VIEW_INFO: Record<ViewId, ViewInfo> = {
   explorer: { label: 'sidebar.explorer', region: 'left', action: 'viewExplorer' },
   flow: { label: 'sidebar.flow', region: 'left', action: 'viewFlow' },
+  watch: { label: 'sidebar.watch', region: 'left', action: 'viewWatch' },
   search: { label: 'sidebar.search', region: 'left', action: 'findInFiles' },
   git: { label: 'sidebar.git', region: 'left', action: 'viewGit', feature: 'git' },
   reports: { label: 'sidebar.reports', region: 'left', action: 'viewReports' },
@@ -245,7 +248,7 @@ const SIZE_MAX = 4000;
  * dela ao aplicar (`normalizeBody`), e o layout pareceria modificado. */
 export const DEFAULT_BODY: LayoutBody = {
   regions: {
-    left: { views: ['explorer', 'flow', 'search', 'git', 'reports', 'learn', 'profile'], active: 'explorer', visible: true },
+    left: { views: ['explorer', 'flow', 'watch', 'search', 'git', 'reports', 'learn', 'profile'], active: 'explorer', visible: true },
     right: { views: ['assistant'], active: null, visible: false },
     panel: { views: ['info', 'terminal', ...CONSOLE_CHANNELS, 'problems'], active: 'info', visible: true },
   },
@@ -266,7 +269,7 @@ const EDITOR_BODY: LayoutBody = {
   regions: {
     ...DEFAULT_BODY.regions,
     left: { views: ['explorer', 'search', 'git', 'reports', 'learn', 'profile'], active: 'explorer', visible: true },
-    right: { views: ['flow', 'assistant'], active: 'flow', visible: true },
+    right: { views: ['flow', 'watch', 'assistant'], active: 'flow', visible: true },
   },
   bars: { ...DEFAULT_BODY.bars, toolbarStyle: 'editor' },
 };

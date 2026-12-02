@@ -13,6 +13,7 @@ import { useEditor } from '../../state/editor';
 import { useJobs } from '../../state/jobs';
 import { useProject } from '../../state/project';
 import { guarded, useToasts } from '../../state/toasts';
+import { useWatch } from '../../state/watch';
 import { relativeTo } from '../../util/paths';
 import { Badge, Button, Checkbox, Empty, Field } from '../common';
 
@@ -34,6 +35,8 @@ export function ProcessorView({ name }: { name: string }) {
   const snapshot = useProject((s) => s.snapshot);
   const running = useJobs((s) => s.running);
   const lastFinished = useJobs((s) => s.last?.finishedAt);
+  // Uma rodada do watch que passou também regravou as saídas.
+  const watchPassed = useWatch((s) => s.passedAt);
   const processor = snapshot?.processors.find((p) => p.name === name) ?? null;
   const [freq, setFreq] = useState('');
   const [clocks, setClocks] = useState('');
@@ -60,7 +63,7 @@ export function ProcessorView({ name }: { name: string }) {
     return () => {
       cancelled = true;
     };
-  }, [name, processor?.outputs.map((o) => o.path).join('|'), lastFinished]);
+  }, [name, processor?.outputs.map((o) => o.path).join('|'), lastFinished, watchPassed]);
 
   if (!processor || !snapshot) {
     return (

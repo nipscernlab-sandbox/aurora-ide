@@ -23,11 +23,11 @@ use crate::toolchain;
 /// interface já recebeu cada linha pelos eventos (menos na simulação rápida,
 /// que mostra só o fim da etapa que falhar); o resultado leva o fim, para o
 /// resumo, sem mandar megabytes de uma vez.
-const STEP_OUTPUT_LIMIT: usize = 256 * 1024;
+pub(crate) const STEP_OUTPUT_LIMIT: usize = 256 * 1024;
 
 /// O programa do comando de um fluxo do Studio: quem rodou foi o Studio, não
 /// a CLI (`aurora-ide sim -p soma`).
-const PROGRAM: &str = "aurora-ide";
+pub(crate) const PROGRAM: &str = "aurora-ide";
 
 /// O que fazer com a resposta do servidor no fim de um fluxo.
 pub struct Finisher {

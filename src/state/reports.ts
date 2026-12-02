@@ -1,5 +1,6 @@
-// O histórico de relatórios: a versão que a lista observa e a limpeza
-// (`aurora report clean`), que a barra lateral, o menu e a paleta usam.
+// O histórico de relatórios: a versão que a lista observa, a limpeza
+// (`aurora report clean`) e a chave da gravação (`aurora report on` e
+// `off`), que a barra lateral, o menu e a paleta usam.
 //
 // A limpeza segue o Core: `planCleanup` escolhe sem apagar, a interface
 // mostra e confirma, e `clean` apaga exatamente a lista mostrada.
@@ -10,6 +11,7 @@ import { t } from '../i18n';
 import { api } from '../ipc/api';
 import { confirm } from './dialogs';
 import { useEditor } from './editor';
+import { useProject } from './project';
 import { guarded, useToasts } from './toasts';
 
 interface ReportsState {
@@ -45,6 +47,25 @@ export async function removeReports(ids: string[]): Promise<boolean> {
   });
   useReports.getState().bump();
   return true;
+}
+
+/** Os fluxos gravam relatório no projeto aberto: a chave do Core, que o
+ * retrato traz. Sem projeto, ou com um aurora sem a chave, ligada. */
+export function reportsRecording(): boolean {
+  return useProject.getState().snapshot?.reports_enabled !== false;
+}
+
+/** Liga ou desliga a gravação de relatórios no projeto e relê o retrato,
+ * que mostra a chave. Os relatórios gravados ficam. */
+export async function setReportsRecording(enabled: boolean): Promise<void> {
+  const changed = await guarded(() => api.history.setRecording(enabled));
+  if (changed === undefined) return;
+  await useProject.getState().refresh();
+  useToasts.getState().push(
+    enabled
+      ? { kind: 'success', title: t('reports.turnedOn') }
+      : { kind: 'success', title: t('reports.off'), detail: t('reports.offHint') },
+  );
 }
 
 /** Apaga um relatório, depois de perguntar. */

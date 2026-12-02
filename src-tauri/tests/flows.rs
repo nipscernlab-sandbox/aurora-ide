@@ -1,7 +1,8 @@
-//! Os fluxos do Studio (`src/flows.rs`) rodando de verdade: o pedido que a
-//! interface manda vai ao servidor da AURORA (`aurora serve`), que roda o fluxo
-//! com o bundle sobre cópias dos exemplos da AURORA (`examples/` do submódulo
-//! `vendor/aurora`), e a resposta volta como a interface a lê.
+//! Os fluxos do Studio (`src/flows.rs`) e o watch (`src/watch.rs`) rodando de
+//! verdade: o pedido que a interface manda vai ao servidor da AURORA (`aurora
+//! serve`), que roda o fluxo com o bundle sobre cópias dos exemplos da AURORA
+//! (`examples/` do submódulo `vendor/aurora`), e a resposta volta como a
+//! interface a lê.
 //!
 //! O servidor é o `aurora` de `AURORA_IDE_CLI` ou, sem ela, o build de
 //! desenvolvimento em `vendor/aurora/target/debug`. O bundle é o que o
@@ -22,9 +23,12 @@ use aurora_ide_lib::jobs::JobMessage;
 use aurora_ide_lib::server::AuroraServer;
 use aurora_ide_lib::settings::Settings;
 use aurora_ide_lib::toolchain;
+use aurora_ide_lib::watch;
 use camino::{Utf8Path, Utf8PathBuf};
 use serde_json::{Value, json};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 fn skip(reason: &str) -> Option<Settings> {
     if std::env::var_os("CI").is_some() {
@@ -424,6 +428,114 @@ fn command_line_mirrors_the_cli() {
         command(&server, &settings, check),
         "aurora-ide check -p soma"
     );
+    server.stop();
+}
+
+/// Espera, até 60 s, o primeiro evento do watch que satisfaz `wanted`.
+fn until(events: &Receiver<Value>, wanted: impl Fn(&Value) -> bool) -> Value {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let event = events
+            .recv_timeout(left)
+            .expect("o evento do watch não chegou");
+        if wanted(&event) {
+            return event;
+        }
+    }
+}
+
+/// Manda o `$/cancel` do watch ao sair, também quando uma conferência falha:
+/// sem isso, o teste esperaria para sempre o watch acabar.
+struct StopOnDrop<'a> {
+    server: &'a AuroraServer,
+    id: u64,
+}
+
+impl Drop for StopOnDrop<'_> {
+    fn drop(&mut self) {
+        self.server.cancel(self.id);
+    }
+}
+
+/// O watch pelo servidor, como `watch.rs` o roda: a primeira rodada compila o
+/// processador ao ligar; um build do usuário no meio roda sem
+/// `operation_in_progress` e não dispara rodada; gravar o fonte dispara a
+/// segunda; e parar (`$/cancel`) responde com o resumo.
+#[test]
+fn the_watch_runs_on_each_save_and_lets_the_user_flows_through() {
+    let Some(settings) = settings() else { return };
+    let server = AuroraServer::default();
+    if !has(&server, &settings, "yanc") {
+        eprintln!("PULADO: o bundle não tem yanc");
+        return;
+    }
+    let (_dir, spf) = example("soma");
+    let request = json!({ "flow": "build", "processors": ["soma"] });
+    let params =
+        watch::params(&server, &settings, &spf, request.clone()).expect("os parâmetros do watch");
+    assert_eq!(
+        params["options"]["command"],
+        "aurora-ide build -p soma --watch"
+    );
+    let (events, heard) = mpsc::channel::<Value>();
+    let (started, id) = mpsc::channel::<u64>();
+    std::thread::scope(|scope| {
+        let watching = scope.spawn(|| {
+            server.call_with(
+                &settings,
+                "flow.watch",
+                params,
+                Box::new(move |method, params| {
+                    if method == "watch" {
+                        let _ = events.send(params["event"].clone());
+                    }
+                }),
+                move |id| {
+                    let _ = started.send(id);
+                },
+            )
+        });
+        let id = id
+            .recv_timeout(Duration::from_secs(60))
+            .expect("o pedido do watch saiu");
+        let _stop = StopOnDrop {
+            server: &server,
+            id,
+        };
+
+        let first = until(&heard, |e| e["event"] == "run_finished");
+        assert_eq!(first["run"], 1);
+        assert!(succeeded(&first["outcome"]), "{}", first["outcome"]);
+
+        // O F6 com o watch ligado: o servidor põe os dois em ordem.
+        let build = run(&server, request.clone(), &settings, &spf);
+        assert!(succeeded(&build), "{}", build["builds"][0]["diagnostics"]);
+
+        let source = spf.parent().unwrap().join("soma/soma.cmm");
+        let text = std::fs::read_to_string(&source).unwrap();
+        std::fs::write(&source, format!("{text}\n// gravado pelo teste\n")).unwrap();
+        let second = until(&heard, |e| e["event"] == "run_started");
+        assert_eq!(second["run"], 2, "o build do usuário disparou uma rodada");
+        let trigger = second["trigger"].as_array().expect("o que mudou");
+        assert!(
+            trigger
+                .iter()
+                .any(|path| path.as_str().is_some_and(|p| p.ends_with("soma.cmm"))),
+            "{trigger:?}"
+        );
+        let finished = until(&heard, |e| e["event"] == "run_finished");
+        assert_eq!(finished["run"], 2);
+        assert!(succeeded(&finished["outcome"]), "{}", finished["outcome"]);
+
+        server.cancel(id);
+        let summary = watching
+            .join()
+            .expect("a thread do watch")
+            .expect("o resumo do watch");
+        assert_eq!(summary["runs"], 2, "{summary}");
+        assert_eq!(summary["last"], "succeeded", "{summary}");
+    });
     server.stop();
 }
 

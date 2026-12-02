@@ -20,6 +20,30 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
   de status e o Fluxo dizem GHDL quando o testbench escolhido é VHDL, e a
   Rápida roda no GHDL sem onda. A hierarquia mostra a arquitetura de cada
   entidade (`contador (rtl)`).
+- **Gravar relatórios**, a chave da gravação de relatórios no projeto: o
+  botão do disquete no título da vista Relatórios e Ferramentas > Gravar
+  relatórios, também na paleta. Desligada, os fluxos não gravam relatório,
+  os gravados ficam, a vista mostra uma faixa com o botão Ligar e o
+  terminal da etapa diz no fim da rodada que o relatório não foi gravado.
+  A chave é a do `aurora report off` da CLI e vale para quem trabalha
+  naquela cópia do projeto. Precisa da AURORA com o método
+  `history.set_recording`.
+- **Modo watch** (Fluxo > Simular ao salvar, Shift+F9): a cada gravação dos
+  arquivos que a simulação lê, a AURORA compila e roda de novo a simulação
+  rápida do alvo do botão Executar, sem gravar relatório. Quem percebe a
+  gravação é o servidor da AURORA, então vale também a gravação feita em
+  outro editor. A vista **Watch**, ao lado do Explorador e do Fluxo, mostra
+  o estado (Desligado, Esperando, Compilando, Simulando, Passou, Falhou), o
+  alvo, o botão que liga e desliga e um console próprio, com um bloco por
+  rodada: a hora, o arquivo gravado, as fases, o resultado e, se uma etapa
+  falhar, o fim do que ela escreveu. O INFO não recebe as rodadas nem vem
+  para a frente, e a vista só ganha o ponto de novidade quando uma rodada
+  falha. Cada rodada atualiza os problemas e os marcadores do editor, e a
+  aba do processador relê as portas depois de cada rodada que passou. O F8,
+  o F9 e os outros fluxos continuam valendo com o watch ligado: o pedido do
+  usuário passa na frente, e a rodada roda de novo depois dele. Trocar o
+  alvo recomeça o watch no alvo novo. Precisa da AURORA com o método
+  `flow.watch`.
 
 ### Alterado
 
@@ -29,17 +53,30 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
   processador simulado por 25 milhões de clocks punha 4 milhões de números
   numa linha só, com 30 MiB, e a janela parava por um segundo. O INFO
   mostra as fases e os resultados, também no modo detalhado; a etapa que
-  falhar mostra as últimas 200 linhas do que escreveu, e os erros, os
+  falhar mostra a linha da falha e, embaixo dela, as últimas 200 linhas do
+  que escreveu, e os erros, os
   avisos e a porta que não deu para ler continuam aparecendo. Os valores
   ficam na aba do processador e no `output_<n>.txt`; a AURORA que aceita o
   `port_values_limit` no `flow.run` nem os manda, e os da 1.1.0 o backend
   descarta. O `$display` de um testbench Verilog também não aparece mais na
   Rápida: para vê-lo, use a Wave (F8), que continua mostrando tudo.
+- O INFO e o console do watch não mostram mais as linhas em cinza: o
+  comando da operação, o nome de cada ferramenta, a linha de comando de
+  cada passo e as mensagens info do modo detalhado, e as notas de onde
+  ficou a onda, o bitstream e o relatório. Elas continuam nos terminais de
+  etapa (C±, ASM, Verilog, Wave, RTLViewer, Placa), e a preferência Mostrar
+  o comando de cada passo passa a valer só para eles. Os traços do fim da
+  rodada saem na cor do texto.
 
 ### Corrigido
 
 - Recomeçar um exercício dizia sempre `<módulo>.v`; agora diz o nome do
   arquivo do exercício.
+- Com a preferência Salvar ao trocar de aba ou de janela, sair do editor
+  regravava o arquivo mesmo sem alteração, com data nova; com o watch
+  ligado, isso rodava a simulação de novo sem nada ter mudado. Agora o
+  salvar automático grava só a aba alterada; o Ctrl+S continua gravando
+  sempre.
 
 ## [8.1.0] - 2026-11-09
 

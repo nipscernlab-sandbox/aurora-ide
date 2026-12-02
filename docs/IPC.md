@@ -44,7 +44,9 @@ Cada método, com os parâmetros, o resultado e os tipos, está em
 `docs/PROTOCOL.md` da AURORA, gerado do código. O `aurora_call` não aceita os
 métodos da sessão (`initialize`, `shutdown`) nem os longos, que têm
 progresso: `flow.run`, `learn.check`, `update.check`, `update.apply` e
-`install.add` vão pelas operações e pelos comandos do bundle.
+`install.add` vão pelas operações e pelos comandos do bundle, e o
+`flow.watch`, que só termina quando a interface pede, pelos comandos do
+watch.
 
 O projeto aberto vai sozinho: um método que tem o campo `project` e o
 pedido não o traz recebe o `.spf` aberto. Sem projeto aberto, um método que
@@ -82,7 +84,7 @@ interface já usava:
 | `app.openWave(processor?, path?)` | `wave.open` | um arquivo vai com `project: null`, para não esperar na fila do projeto aberto |
 | `wave.signals`, `wave.resetLayout` | `wave.signals`, `wave.reset_layout` | |
 | `wave.setSelection(signals)` | `wave.choose` com `{ kind: 'set', paths }` | volta a escolha como ficou |
-| `history.*` | `history.list`, `show`, `compare`, `plan_cleanup`, `clean` | a limpeza da interface (`{ kind, keep }`, `{ kind, ids }`) vai no formato do protocolo |
+| `history.*` | `history.list`, `show`, `compare`, `plan_cleanup`, `clean`, `set_recording` | a limpeza da interface (`{ kind, keep }`, `{ kind, ids }`) vai no formato do protocolo |
 | `experimental.*` | `experimental.list`, `experimental.set` | |
 | `fpga.*` | `fpga.boards`, `config`, `config_set`, `top`, `check`, `modules`, `status`, `cables` | |
 | `toolchain.verify` | `toolchain.verify` | |
@@ -115,6 +117,11 @@ O que vale saber de alguns métodos, do lado da interface:
   (`history.plan_cleanup`), mostra a lista, confirma e manda apagar
   exatamente aquela lista (`history.clean`). Um relatório gravado entre as
   duas não sai sem ter sido mostrado.
+- `history.set_recording` liga e desliga a gravação de relatórios no
+  projeto, a chave do `aurora report on` e `off`; o retrato traz o estado
+  em `reports_enabled`, e a interface relê o retrato depois de mudar. O
+  pedido espera na fila do projeto, então a vista Relatórios e a ação
+  Gravar relatórios ficam desabilitadas enquanto um fluxo roda.
 - Os recursos experimentais ficam no `experimental.json` da pasta de
   configuração da AURORA, e não no `settings.json` do Studio: ligar aqui vale
   também para a CLI, e o contrário. A placa FPGA é um deles: desligada, os
@@ -353,6 +360,55 @@ fim (o `step_output_limit` do `flow.run`); o que foi cortado já chegou
 linha a linha pelos eventos. Um fluxo cancelado antes de começar (na fila
 do projeto, atrás de outro pedido) vem como `finished` com `status:
 cancelled` e as listas vazias.
+
+## Modo watch (`watch.rs`)
+
+| Comando | Argumentos | Devolve |
+|---|---|---|
+| `watch_start` | `request: FlowRequest`, `channel: Channel<WatchMessage>` | nada: o watch segue numa thread até o fim do pedido |
+| `watch_stop` | `run` (o id que o `started` deu) | nada: a resposta chega pelo canal |
+
+O `flow.watch` do servidor roda o fluxo de novo a cada gravação dos arquivos
+que ele lê, até a interface pedir para parar (`$/cancel` do pedido). Quem
+percebe a gravação é o servidor, então uma gravação feita em outro editor
+também conta. A interface pede a simulação rápida do alvo do botão Executar
+(`simulate` com `fast`), mas o servidor aceita também `build` e `check`.
+
+O watch não ocupa a vaga das operações: `flow_start` continua valendo com
+ele ligado, sem `busy`. A ordem é do servidor: um pedido do mesmo projeto
+passa na frente da rodada em andamento, que roda de novo depois dele. O
+comando de cada rodada é o do Studio com `--watch` (`aurora-ide sim -p soma
+--fast --watch`); as outras opções ficam com o padrão do servidor: sem
+relatório, sem a saída ao vivo das ferramentas, sem os valores das portas e
+60 s de prazo por simulação. O fim da saída de cada passo vem no resultado
+da rodada, para a etapa que falhar.
+
+As mensagens do canal, com o tipo no campo `type` (`WatchMessage` em
+`src/ipc/types.ts`):
+
+| `type` | Campos | Quando |
+|---|---|---|
+| `started` | `run` | o pedido começou; `run` é o id que o `watch_stop` cita |
+| `watch` | `event: WatchEvent` | um evento do watch (abaixo) |
+| `events` | `events: Event[]` | o começo e o fim de cada passo, como nas operações |
+| `output_omitted` | `step`, `tool`, `lines` | como nas operações |
+| `finished` | `result: WatchSummary` (`runs`, `last`) | fim, depois do `watch_stop` |
+| `failed` | `error: IpcError` | fim: o watch não começou (um fluxo que ele não roda, sem projeto) ou o projeto sumiu |
+
+O `WatchEvent` do protocolo, etiquetado por `event`:
+
+| `event` | Campos | Quando |
+|---|---|---|
+| `watching` | `inputs` | a lista de arquivos vigiados, ao começar e quando ela muda |
+| `changed` | `paths` | arquivos gravados; no meio de uma rodada, ela para na hora, menos na compilação do modelo do Verilator, que termina antes |
+| `run_started` | `run`, `trigger` | uma rodada começou; `trigger` vazio na primeira, que roda ao ligar |
+| `phase` | `run`, `phase` | uma fase da rodada começou, uma vez por fase |
+| `built` | `run`, `result: BuildResult` | um processador da rodada terminou de compilar |
+| `blocked` | `run`, `operation` | a rodada espera um pedido do usuário no mesmo projeto |
+| `run_finished` | `run`, `outcome: FlowOutcome` | a rodada terminou; o `outcome` vem sem o `wave_tab`, que é do Studio |
+| `run_cancelled` | `run` | uma gravação ou o `watch_stop` parou a rodada |
+| `run_error` | `run`, `error` | a rodada não rodou: um erro da AURORA, como o `.spf` ilegível |
+| `stopped` | `error?` | o watch acabou; com `error`, sem ser pedido (o projeto sumiu) |
 
 ## Bundle (`commands/toolchain.rs`)
 

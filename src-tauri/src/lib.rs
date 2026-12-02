@@ -18,6 +18,7 @@
 //! | [`commands::app`] | versão, preferências, recentes, sair e reiniciar |
 //! | [`wave_tab`] | a onda numa aba: o cliente web do Surfer servido pelo Studio, e o layout que ela salva no projeto |
 //! | [`server`] | o servidor da AURORA (`aurora serve`) e o `aurora_call`, por onde passam os métodos do protocolo |
+//! | [`watch`] | o modo watch: o fluxo do alvo de novo a cada gravação, pelo `flow.watch`, fora das operações |
 //!
 //! A referência de cada comando, com o formato do que recebe e devolve,
 //! está em `docs/IPC.md`.
@@ -41,6 +42,7 @@ pub mod state;
 pub mod terminal;
 pub mod toolchain;
 pub mod vboard;
+pub mod watch;
 pub mod watcher;
 pub mod wave_tab;
 
@@ -171,6 +173,8 @@ pub fn run() {
             assistant::assistant_stop,
             vboard::vboard_start,
             vboard::vboard_stop,
+            watch::watch_start,
+            watch::watch_stop,
             wave_tab::wave_tab_open,
             wave_tab::wave_tab_close,
         ])
