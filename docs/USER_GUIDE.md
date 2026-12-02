@@ -254,11 +254,12 @@ centralizar o editor, mostrar as abas, esconder os números de linha.
 ### 2.4 Layout da janela
 
 Há três regiões: a barra lateral esquerda, a direita e o painel, que fica
-embaixo ou à direita do editor. As quinze vistas (Explorador, Fluxo, Busca,
-Relatórios, Exercícios, Assistente, o INFO, os terminais de etapa C±, ASM,
-Verilog, Wave, RTLViewer e Placa, Problemas e Terminal) vão para qualquer
-uma delas. A Placa e o Assistente só existem com o recurso experimental
-ligado (seção 9).
+embaixo ou à direita do editor. As dezoito vistas (Explorador, Fluxo,
+Watch, Busca, Controle de versão, Relatórios, Exercícios, Perfil,
+Assistente, o INFO, os terminais de etapa C±, ASM, Verilog, Wave, RTLViewer
+e Placa, Problemas e Terminal) vão para qualquer uma delas. A Placa, o
+Assistente, o Controle de versão e o Perfil só existem com o recurso
+experimental ligado (seção 9).
 O editor fica sempre no meio.
 
 | Para | Faça |
@@ -545,6 +546,7 @@ mesmas teclas.
 | (menu Fluxo) | Shift+F7 | o mesmo, com o lint do Verilator | `aurora check [-p NOME] --lint` |
 | Wave | F8 | compila, simula e abre a onda | `aurora sim [-p NOME] --open` |
 | Rápida | F9 | a simulação rápida, o Fast Sim da AURORA: compila e simula sem gravar onda e sem mostrar o que as ferramentas e o testbench escrevem: o INFO dá as fases, o resultado e os testes do cocotb, e a etapa que falhar mostra o fim do que escreveu. Os valores das portas ficam na aba do processador. O testbench Verilog e o de um processador rodam no Verilator, qualquer que seja o simulador escolhido; um testbench cocotb, no simulador escolhido. O navegador de fluxo mostra qual | `aurora sim [-p NOME] --fast` |
+| (menu Fluxo) Simular ao salvar | Shift+F9 | liga e desliga o modo watch: a Rápida do alvo roda de novo a cada gravação (seção 5.1) | `aurora sim [-p NOME] --fast --watch` |
 | Onda | Ctrl+F8 | abre a onda da última simulação | `aurora wave [-p NOME]` |
 | Sinais | | escolhe os sinais que a onda do projeto grava e mostra (seção 4.1); o número no botão é quantos itens a escolha tem | `aurora wave signals`, `aurora wave select` |
 | RTLViewer | F10 | compila, sintetiza e abre o esquemático (seção 7) | `aurora synth [-p NOME]`; o `--svg` desenha com o Graphviz |
@@ -564,7 +566,46 @@ Um testbench sem `$finish` não termina sozinho: use Parar, ou defina um
 prazo em Preferências > Simulação.
 
 Cada operação grava um relatório no histórico do projeto (`.aurora8/reports/`),
-como a CLI. O número aparece no fim da rodada, no INFO.
+como a CLI. O número aparece no fim da rodada, no INFO. Com a gravação
+desligada (Ferramentas > Gravar relatórios), o INFO diz que o relatório não
+foi gravado.
+
+### 5.1 Simular ao salvar (watch)
+
+Com o watch ligado, a cada gravação dos arquivos que a simulação lê, a
+AURORA compila e roda de novo a Rápida do alvo do Executar, sem gravar
+relatório. Quem percebe a gravação é o servidor da AURORA: vale a gravação
+feita no editor da AURORA e a feita em outro editor. Liga e desliga pelo
+botão **Simular ao salvar** da vista **Watch** (o olho na barra de
+atividades), por Fluxo > Simular ao salvar ou por Shift+F9. A primeira
+rodada roda ao ligar.
+
+- **O que conta como gravação.** O fonte do processador e os arquivos da
+  pasta dele (os `input_<n>.txt`, os `.h`), sem a pasta que o YANC gera, e
+  o `.spf`. Com o projeto no alvo, também os Verilog do projeto e o
+  testbench; o que o YANC gera, a rodada regrava, e não conta.
+- **A vista Watch.** No topo, o estado (Desligado, Esperando, Compilando,
+  Simulando, Passou ou Falhou), o alvo e a última rodada. Embaixo, um
+  console com um bloco por rodada: a hora, o arquivo gravado, as fases, o
+  resultado e, se uma etapa falhar, a linha da falha com o fim do que ela
+  escreveu embaixo. Como o INFO, o console não mostra as linhas
+  secundárias, em cinza (o comando e o nome de cada ferramenta). A vista
+  ganha o ponto de novidade só quando uma rodada falha.
+- **O resto da janela.** O INFO não recebe as rodadas nem vem para a
+  frente. Cada rodada atualiza os Problemas e os marcadores do editor, e a
+  aba do processador relê as portas depois de cada rodada que passou.
+- **Com as outras operações.** F8, F9 e os outros botões continuam
+  valendo: o pedido passa na frente, a rodada espera (o estado diz
+  Esperando) e roda de novo depois dele. Uma gravação no meio de uma rodada
+  a interrompe, e a próxima começa com o arquivo novo; na compilação do
+  modelo do Verilator, a rodada só para no fim dela.
+- **Alvo.** Trocar o alvo com o watch ligado recomeça o watch no alvo novo;
+  trocar de projeto o desliga.
+- **Prazo.** Cada simulação tem 60 s, ou o prazo de Preferências >
+  Simulação, quando há um.
+
+Na CLI, o mesmo modo é o `--watch` do `aurora sim`, do `aurora build` e do
+`aurora check`.
 
 ## 6. INFO, terminais, problemas e shell
 
@@ -576,40 +617,36 @@ operações escrevem, e o **Terminal**, o shell. Depois deles vem
 
 ```
 ── Simulação · 14:02:31 ───────────────────────
-$ aurora-ide sim -p soma
 ▸ Compilando processadores (YANC)
-  cmmcomp
     (o que o cmmcomp escreveu)
 ✓ Build de soma (C±, 100 MHz, 2000 clocks): terminou em 155 ms
 ▸ Simulando
-  saída do testbench
     (o $display do testbench)
 ✓ Simulação de soma_tb (Icarus): terminou em 524 ms
     Saída 0: 55
-    Relatório run-000042 gravado no histórico
 ── ✓ Terminou em 0,7 s · erros: 0, avisos: 0 ──
 ```
 
 - A rodada começa com a operação e a hora, e termina com o status, o tempo
   e quantos erros e avisos ficaram em Problemas.
-- Cada fase começa com ▸, em negrito. Embaixo vem o nome de cada
-  ferramenta que escreveu algo, em cinza, e, recuado, o que ela escreveu,
-  sem mudança. Na simulação, o que o testbench escreve fica embaixo de
-  "saída do testbench". A Rápida não mostra nada disso: só as fases, os
-  resultados e, se uma etapa falhar, as últimas linhas que ela escreveu.
+- Cada fase começa com ▸, em negrito. Embaixo, recuado, vem o que as
+  ferramentas e o testbench escreveram, sem mudança. A Rápida não mostra
+  isso: só as fases, os resultados e, se uma etapa falhar, a linha da falha
+  com as últimas linhas que ela escreveu embaixo.
 - A cor só mostra como algo terminou: ✓ verde, ✗ vermelho, ! amarelo, e a
   palavra de gravidade nas mensagens das ferramentas (`error`, `warning`).
-  Em cinza fica o secundário: o comando, o nome da ferramenta, onde ficou a
-  onda, o relatório.
+- O secundário não vai para o INFO: o comando da operação
+  (`$ aurora-ide sim -p soma`), o nome de cada ferramenta, onde ficou a onda
+  e o relatório gravado. Ele fica, em cinza, nos terminais de etapa.
 - O INFO vem para a frente quando a operação começa e não troca de aba
   no meio dela. Quem está no Terminal ou num terminal de etapa fica onde
   está, e a aba do INFO ganha um ponto. Numa falha, ele rola até o primeiro
   erro da rodada.
 - Um `arquivo:linha` é um link, também com espaço ou acento no caminho:
   clique para abrir o arquivo na linha. Com a preferência "Mostrar o
-  comando de cada passo e as mensagens info nos consoles" (Preferências >
-  Simulação), aparece também a linha de comando exata de cada ferramenta,
-  para repetir à mão.
+  comando de cada passo e as mensagens info nos terminais de etapa"
+  (Preferências > Simulação), o terminal de cada etapa mostra também a
+  linha de comando exata de cada ferramenta, para repetir à mão.
 
 **Terminais de etapa.** O botão de escolher o terminal (as setas para cima
 e para baixo, no cabeçalho de qualquer terminal) lista o INFO, o Terminal e
@@ -626,7 +663,9 @@ um terminal por etapa, que correspondem aos terminais da AURORA:
 
 Os abertos têm a marca. Escolher um fechado abre ele com o que a etapa já
 escreveu, separado por rodada, e daí em diante ele recebe as linhas novas
-da etapa, que continuam indo também para o INFO. O terminal fica aberto,
+da etapa. As principais vão também para o INFO; as secundárias, em cinza
+(o comando, o nome de cada ferramenta, onde ficou a onda, o relatório),
+só aparecem no terminal da etapa. O terminal fica aberto,
 inclusive nas próximas vezes que você abrir o Studio, até ser fechado pelo X
 do cabeçalho; Exibir > Consoles também abre qualquer um.
 
@@ -700,6 +739,14 @@ reinicia o terminal aberto com o shell novo.
   menu de cada relatório (botão direito) apaga só ele. O número de um
   relatório apagado não volta a ser usado. Com uma operação rodando, a
   limpeza espera.
+- **Gravar relatórios** (o disquete no título dos Relatórios, ou
+  Ferramentas > Gravar relatórios): liga e desliga a gravação no projeto,
+  como o `aurora report off` e o `aurora report on` da CLI. Desligada, os
+  fluxos não gravam relatório, os gravados ficam, e a vista mostra a faixa
+  "Relatórios desligados neste projeto", com o botão Ligar. A chave fica em
+  `.aurora8/reports/recording-off`, fora do `.spf`: vale para quem trabalha
+  naquela cópia e não vai para o git. Com uma operação rodando, o botão
+  espera.
 
 ## 7.1 Exercícios
 
@@ -1044,6 +1091,7 @@ No macOS, Ctrl é Cmd. A lista também está em Ajuda > Atalhos de teclado.
 | Preferências | Ctrl+, |
 | C±, Verilog, lint | F6, F7, Shift+F7 |
 | Wave, Rápida, abrir a onda | F8, F9, Ctrl+F8 |
+| Simular ao salvar (watch) | Shift+F9 |
 | RTLViewer | F10 |
 | Fluxo completo, Parar | F5, Shift+F5 |
 | Localizar, substituir, ir para a linha | Ctrl+F, Ctrl+H, Ctrl+G |
