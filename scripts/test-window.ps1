@@ -24,6 +24,7 @@ public static class IdeWindow {
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc e, IntPtr l);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
   [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Rect r);
   [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref Pt p);
@@ -32,12 +33,18 @@ public static class IdeWindow {
   [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MonitorInfo i);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   static void Aware() { SetThreadDpiAwarenessContext(new IntPtr(-4)); }
-  // A janela principal: visivel e redimensionavel (a de abertura nao e).
+  public static string Class(IntPtr h) {
+    var s = new System.Text.StringBuilder(256); GetClassName(h, s, s.Capacity); return s.ToString();
+  }
+  // A janela principal: visivel e redimensionavel (a de abertura nao e). O
+  // console da compilacao de depuracao tambem e, e o Windows o da como do
+  // mesmo processo.
   public static IntPtr Find(uint pid) {
     Aware(); IntPtr found = IntPtr.Zero;
     EnumWindows(delegate(IntPtr h, IntPtr l) {
       uint p; GetWindowThreadProcessId(h, out p);
-      if (p == pid && IsWindowVisible(h) && (GetWindowLong(h, -16) & 0x40000) != 0) { found = h; return false; }
+      if (p == pid && IsWindowVisible(h) && (GetWindowLong(h, -16) & 0x40000) != 0
+          && Class(h) != "ConsoleWindowClass") { found = h; return false; }
       return true;
     }, IntPtr.Zero);
     return found;
@@ -72,7 +79,7 @@ try {
   if (-not $stable) { Write-Host 'FALHOU: a janela principal nao apareceu.'; exit 1 }
 
   $x, $y, $w, $h, $left, $top, $right, $bottom, $dpi = $last.Split(',') | ForEach-Object { [int]$_ }
-  Write-Host "janela: $x,$y ${w}x$h; area util: $left,$top a $right,$bottom; dpi $dpi"
+  Write-Host "janela ($([IdeWindow]::Class($handle))): $x,$y ${w}x$h; area util: $left,$top a $right,$bottom; dpi $dpi"
   $small = ($right - $left) -lt 1440 * $dpi / 96 -or ($bottom - $top) -lt 900 * $dpi / 96
   $fits = $x -ge $left -1 -and $y -ge $top -and $x + $w -le $right + 1 -and $y + $h -le $bottom + 1
   if (-not $fits) { Write-Host 'FALHOU: a janela passa da area util da tela.' }
