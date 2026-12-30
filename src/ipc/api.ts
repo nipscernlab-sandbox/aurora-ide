@@ -70,6 +70,7 @@ import type {
   AgentEvent,
   AssistantInfo,
   TerminalMessage,
+  TextEncoding,
   TextFile,
   ToolchainInfo,
   VboardMessage,
@@ -234,11 +235,12 @@ export const api = {
   fs: {
     readDir: (path: string) => call<DirEntry[]>('fs_read_dir', { path }),
     readText: (path: string) => call<TextFile>('fs_read_text', { path }),
-    writeText: (path: string, content: string, expectedModifiedMs?: number | null) =>
+    writeText: (path: string, content: string, expectedModifiedMs?: number | null, encoding?: TextEncoding) =>
       call<number>('fs_write_text', {
         path,
         content,
         expectedModifiedMs: expectedModifiedMs ?? null,
+        encoding: encoding ?? null,
       }),
     stat: (path: string) => call<FileStat | null>('fs_stat', { path }),
     createFile: (path: string, content?: string) =>

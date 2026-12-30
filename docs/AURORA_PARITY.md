@@ -142,6 +142,7 @@ próximas sessões.
 | LSP de Verilog (Verible, slang): lint, definição, referências, renomear, formatar | Fase 2 | as ferramentas não estão no bundle da AURORA |
 | Formatar com clang-format, Verible, black | Fase 2 | |
 | Localizar, substituir, ir para a linha, minimapa, rolagem fixa | Feito | |
+| Arquivo em Windows-1252 | Feito | abre com os acentos, salva na mesma codificação e converte para UTF-8 pela barra de status ou pelo menu Arquivo |
 | Breadcrumbs, contorno (outline) | Fase 2 | |
 | Abas de imagem, PDF e HTML | Fase 2 | |
 

@@ -253,8 +253,8 @@ recusa nome e parâmetro que o YANC não compila (`invalid_name`,
 | Comando | Argumentos | Devolve |
 |---|---|---|
 | `fs_read_dir` | `path` | `DirEntry[]`: `name`, `path`, `is_dir`, `hidden`, `testbench_name` (nome `tb_<nome>.v` ou `<nome>_tb.v`, que não pode ser topo, pelo `verilog.testbench_names` do servidor; sem servidor, `false`); pastas primeiro |
-| `fs_read_text` | `path` | `TextFile`: `content`, `modified_ms`, `binary`, `too_large` (mais de 16 MiB) |
-| `fs_write_text` | `path`, `content`, `expectedModifiedMs?` | o novo `modified_ms` |
+| `fs_read_text` | `path` | `TextFile`: `content`, `modified_ms`, `binary`, `too_large` (mais de 16 MiB), `encoding` (`utf-8`, `windows-1252` ou `mixed`) |
+| `fs_write_text` | `path`, `content`, `expectedModifiedMs?`, `encoding?` (padrão `utf-8`) | o novo `modified_ms` |
 | `fs_stat` | `path` | `FileStat` (`is_dir`, `modified_ms`, `size`) ou `null` |
 | `fs_create_file` | `path`, `content?` | |
 | `fs_create_dir` | `path` | |
@@ -266,11 +266,18 @@ recusa nome e parâmetro que o YANC não compila (`invalid_name`,
 
 - `fs_write_text` com `expectedModifiedMs` recusa com `conflict` se o
   arquivo mudou desde a leitura. Sem ele, grava por cima.
+- O `content` anda sempre em UTF-8; o `encoding` é o do arquivo no disco. As
+  linhas que não são UTF-8 são lidas como Windows-1252, a regra da AURORA, e
+  o arquivo com linhas nas duas codificações é `mixed`. `fs_write_text`
+  recusa com `unencodable`, sem gravar, o texto que tem um caractere que a
+  codificação não tem (em `data`, o `character` e a `line`), e recusa
+  `mixed` com `invalid_argument`: esse arquivo só se grava em UTF-8. Um
+  arquivo com byte nulo ou com outro controle que texto não tem é `binary`.
 - Criar, renomear, copiar e mandar para a lixeira só dentro da pasta do
   projeto (`outside_project`); destino que já existe é `exists`. `fs_copy`
   com `overwrite` manda o que estava no destino para a lixeira antes;
   soltar um arquivo na pasta onde ele já está não faz nada.
-- A busca só olha arquivos de texto de até 2 MiB.
+- A busca só olha arquivos de texto de até 2 MiB, nas mesmas codificações.
 
 ## Operações (`jobs.rs`)
 
@@ -580,6 +587,7 @@ e a próxima mensagem abre outra. Ao sair, o Studio encerra todas.
 | `busy` | já há uma operação rodando |
 | `outside_project` | criar, renomear ou apagar fora da pasta do projeto |
 | `conflict` | o arquivo mudou no disco desde que foi lido |
+| `unencodable` | o texto tem um caractere que a codificação do arquivo não tem; nada foi gravado |
 | `exists` | o arquivo ou a pasta de destino já existe |
 | `invalid_argument` | argumento inválido (regex mal formada, método que não passa pelo `aurora_call`, parâmetro que o método não tem) |
 | `terminal` | o pseudoterminal não abriu, ou o shell já terminou |

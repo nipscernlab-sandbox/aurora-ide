@@ -53,7 +53,7 @@ import { api } from './ipc/api';
 import type { Feature, Simulator } from './ipc/aurora-types';
 import { useApp } from './state/app';
 import { confirm, openDialog, prompt } from './state/dialogs';
-import { MAX_GROUPS, saveActive, useEditor } from './state/editor';
+import { activeTextDoc, convertActiveToUtf8, MAX_GROUPS, saveActive, useEditor } from './state/editor';
 import { featureOn } from './state/experimental';
 import { useHierarchy } from './state/hierarchy';
 import { useJobs } from './state/jobs';
@@ -498,6 +498,7 @@ export const ACTIONS: Action[] = [
   { id: 'openFile', label: 'action.openFile', category: 'file', keys: 'Ctrl+O', run: openAnyFile },
   { id: 'save', label: 'action.save', category: 'file', keys: 'Ctrl+S', icon: Save, run: saveActive },
   { id: 'saveAll', label: 'action.saveAll', category: 'file', keys: 'Ctrl+Shift+S', run: () => useEditor.getState().saveAll() },
+  { id: 'convertToUtf8', label: 'action.convertToUtf8', category: 'file', enabled: () => (activeTextDoc()?.encoding ?? 'utf-8') !== 'utf-8', run: convertActiveToUtf8 },
   {
     id: 'closeTab',
     label: 'action.closeTab',

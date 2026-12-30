@@ -33,6 +33,7 @@ pub mod commands {
     pub mod toolchain;
 }
 pub mod assistant;
+pub mod encoding;
 pub mod error;
 pub mod flows;
 pub mod jobs;

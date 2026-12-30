@@ -182,6 +182,7 @@ export const STATUS_ITEMS: { id: string; label: Key; feature?: Feature }[] = [
   { id: 'operation', label: 'layout.item.operation' },
   { id: 'problems', label: 'panel.problems' },
   { id: 'cursor', label: 'layout.item.cursor' },
+  { id: 'encoding', label: 'layout.item.encoding' },
   { id: 'language', label: 'layout.item.language' },
   { id: 'simulator', label: 'layout.item.simulator' },
   { id: 'bundle', label: 'layout.item.bundle' },

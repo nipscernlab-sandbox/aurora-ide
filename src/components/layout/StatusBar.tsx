@@ -30,7 +30,7 @@ import { languageLabel } from '../../editor/monaco';
 import { setVimStatusNode } from '../../editor/vim';
 import { formatDuration, useT, type Key } from '../../i18n';
 import { useApp } from '../../state/app';
-import { useEditor } from '../../state/editor';
+import { activeTextDoc, useEditor } from '../../state/editor';
 import { useFeature } from '../../state/experimental';
 import { useGit } from '../../state/git';
 import { lastFlowKey, phaseKey, useJobs } from '../../state/jobs';
@@ -150,6 +150,25 @@ function UpdateIndicator() {
   );
 }
 
+/** A codificação do arquivo da aba ativa. Fora do UTF-8, o clique oferece a
+ * conversão. */
+function EncodingItem() {
+  const t = useT();
+  const encoding = useEditor((s) => activeTextDoc(s)?.encoding ?? null);
+  if (!encoding) return null;
+  if (encoding === 'utf-8') return <span className="statusbar__item">{t('encoding.utf-8')}</span>;
+  return (
+    <button
+      type="button"
+      className="statusbar__item statusbar__button text-warn"
+      title={t('status.encodingHint')}
+      onClick={() => runAction('convertToUtf8')}
+    >
+      {t(`encoding.${encoding}`)}
+    </button>
+  );
+}
+
 export function StatusBar() {
   const t = useT();
   const snapshot = useProject((s) => s.snapshot);
@@ -257,6 +276,7 @@ export function StatusBar() {
         {activeIsFile && cursor && shown('cursor') && (
           <span className="statusbar__item">{t('status.cursor', { line: cursor.line, col: cursor.column })}</span>
         )}
+        {shown('encoding') && <EncodingItem />}
         {activeIsFile && languageId && shown('language') && <span className="statusbar__item">{languageLabel(languageId)}</span>}
         {shown('simulator') && <span className="statusbar__item">{simulatorLabel(simulator)}</span>}
         <UpdateIndicator />

@@ -29,7 +29,7 @@ import { disposeModel, ensureModel, getModel, uriFor } from '../editor/monaco';
 import { t } from '../i18n';
 import { api } from '../ipc/api';
 import type { Feature } from '../ipc/aurora-types';
-import type { IpcError } from '../ipc/types';
+import type { IpcError, TextEncoding } from '../ipc/types';
 import { baseName, isInside, systemPath } from '../util/paths';
 import { confirm } from './dialogs';
 import { featureOn, useExperimental } from './experimental';
@@ -89,6 +89,8 @@ export interface DocInfo {
   savedVersion: number;
   binary: boolean;
   tooLarge: boolean;
+  /** A codificação no disco, que salvar mantém. */
+  encoding: TextEncoding;
   deleted?: boolean;
 }
 
@@ -154,7 +156,8 @@ interface EditorState {
   /** Põe a aba no grupo `to`, na posição `index` (a barra de abas, ao soltar
    * uma aba arrastada). Do mesmo grupo, só reordena. */
   dropTab: (id: string, from: string, to: string, index: number) => void;
-  save: (id?: string) => Promise<boolean>;
+  /** Grava na codificação do arquivo, ou em UTF-8 com `toUtf8`. */
+  save: (id?: string, options?: { toUtf8?: boolean }) => Promise<boolean>;
   saveAll: () => Promise<boolean>;
   setDirty: (path: string, dirty: boolean) => void;
   onDiskChange: (paths: string[]) => Promise<void>;
@@ -578,7 +581,7 @@ export const useEditor = create<EditorState>((set, get) => {
       });
     },
 
-    save: async (id) => {
+    save: async (id, options) => {
       const tab = get().tabs.find((t) => t.id === (id ?? get().activeId));
       if (!tab?.path) return true;
       const path = tab.path;
@@ -591,50 +594,59 @@ export const useEditor = create<EditorState>((set, get) => {
         showError({ code: 'internal', message: `No editor model for ${path}: the file was not saved` });
         return false;
       }
-      const write = async (expected: number | null) => {
+      const write = async (expected: number | null, encoding: TextEncoding) => {
         // O texto e a versão do mesmo instante: o que se digita enquanto o
         // arquivo grava continua por gravar, e a aba continua alterada. A
         // versão lida depois da gravação marcava como gravada uma tecla
         // que não chegou ao disco.
         const text = model.getValue();
         const savedVersion = model.getAlternativeVersionId();
-        const modifiedMs = await api.fs.writeText(path, text, expected);
+        const modifiedMs = await api.fs.writeText(path, text, expected, encoding);
         set((state) => ({
-          docs: { ...state.docs, [path]: { ...state.docs[path], modifiedMs, savedVersion, deleted: false } },
+          docs: { ...state.docs, [path]: { ...state.docs[path], modifiedMs, savedVersion, encoding, deleted: false } },
           tabs: state.tabs.map((t) =>
             t.path === path ? { ...t, dirty: model.getAlternativeVersionId() !== savedVersion, preview: false } : t,
           ),
         }));
       };
-      try {
-        await write(doc.deleted ? null : doc.modifiedMs);
-        return true;
-      } catch (error) {
-        if ((error as IpcError).code !== 'conflict') {
-          showError(error);
-          return false;
-        }
+      let expected = doc.deleted ? null : doc.modifiedMs;
+      let encoding: TextEncoding = options?.toUtf8 ? 'utf-8' : doc.encoding;
+      if (encoding === 'mixed') {
+        if (!(await confirmUtf8(t('dialog.encoding.mixed', { name: baseName(path) })))) return false;
+        encoding = 'utf-8';
       }
-      const answer = await confirm({
-        title: t('dialog.conflict.title'),
-        message: t('dialog.conflict.message', { name: baseName(path) }),
-        buttons: [
-          { label: t('common.overwrite'), value: 'overwrite', danger: true },
-          { label: t('common.reload'), value: 'reload' },
-          { label: t('common.cancel'), value: 'cancel' },
-        ],
-      });
-      if (answer === 'overwrite') {
+      // Cada recusa que o usuário resolve no diálogo muda um dos dois, e a
+      // gravação é tentada de novo.
+      for (;;) {
         try {
-          await write(null);
+          await write(expected, encoding);
           return true;
-        } catch (error) {
-          showError(error);
-          return false;
+        } catch (failure) {
+          const error = failure as IpcError;
+          if (error.code === 'unencodable' && encoding !== 'utf-8') {
+            const { character, line } = error.data ?? {};
+            const message = t('dialog.encoding.unencodable', { name: baseName(path), char: String(character), line: String(line) });
+            if (!(await confirmUtf8(message))) return false;
+            encoding = 'utf-8';
+          } else if (error.code === 'conflict' && expected !== null) {
+            const answer = await confirm({
+              title: t('dialog.conflict.title'),
+              message: t('dialog.conflict.message', { name: baseName(path) }),
+              buttons: [
+                { label: t('common.overwrite'), value: 'overwrite', danger: true },
+                { label: t('common.reload'), value: 'reload' },
+                { label: t('common.cancel'), value: 'cancel' },
+              ],
+            });
+            if (answer === 'reload') await reload(path);
+            if (answer !== 'overwrite') return false;
+            expected = null;
+          } else {
+            showError(error);
+            return false;
+          }
         }
       }
-      if (answer === 'reload') await reload(path);
-      return false;
     },
 
     saveAll: async () => {
@@ -810,7 +822,21 @@ async function loadDoc(path: string): Promise<DocInfo | null> {
     savedVersion: model.getAlternativeVersionId(),
     binary: file.binary,
     tooLarge: file.too_large,
+    encoding: file.encoding,
   };
+}
+
+/** Pergunta se o arquivo vai para UTF-8. */
+async function confirmUtf8(message: string): Promise<boolean> {
+  const answer = await confirm({
+    title: t('dialog.encoding.title'),
+    message,
+    buttons: [
+      { label: t('dialog.encoding.convert'), value: 'convert', primary: true },
+      { label: t('common.cancel'), value: 'cancel' },
+    ],
+  });
+  return answer === 'convert';
 }
 
 /** O que uma aba de diff compara, de volta à forma de `openDiff`. */
@@ -856,6 +882,7 @@ async function reload(path: string): Promise<void> {
           savedVersion: model.getAlternativeVersionId(),
           binary: file.binary,
           tooLarge: file.too_large,
+          encoding: file.encoding,
           deleted: false,
         },
       },
@@ -869,6 +896,22 @@ async function reload(path: string): Promise<void> {
 /** Grava a aba ativa (Ctrl+S). */
 export async function saveActive(): Promise<void> {
   await useEditor.getState().save();
+}
+
+/** O documento da aba ativa, se ela é um arquivo que o editor mostra. */
+export function activeTextDoc(state: Pick<EditorState, 'tabs' | 'activeId' | 'docs'> = useEditor.getState()): DocInfo | null {
+  const tab = state.tabs.find((t) => t.id === state.activeId);
+  const doc = tab?.kind === 'file' && tab.path ? state.docs[tab.path] : undefined;
+  return doc && !doc.binary && !doc.tooLarge ? doc : null;
+}
+
+/** Converte para UTF-8 o arquivo da aba ativa, depois de perguntar. */
+export async function convertActiveToUtf8(): Promise<void> {
+  const id = useEditor.getState().activeId;
+  const doc = activeTextDoc();
+  if (!id || !doc || doc.encoding === 'utf-8') return;
+  const message = t('dialog.encoding.message', { name: baseName(doc.path), encoding: t(`encoding.${doc.encoding}`) });
+  if (await confirmUtf8(message)) await useEditor.getState().save(id, { toUtf8: true });
 }
 
 /** O Salvar automático (preferência `auto_save`, ao trocar de aba ou de

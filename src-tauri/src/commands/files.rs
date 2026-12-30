@@ -15,6 +15,7 @@ use regex::RegexBuilder;
 use serde::Serialize;
 use tauri::AppHandle;
 
+use crate::encoding::{Encoding, decode, encode};
 use crate::error::{IpcError, IpcResult, codes};
 use crate::state::{AppState, blocking};
 
@@ -113,47 +114,38 @@ pub struct TextFile {
     /// Horário de modificação, em ms desde 1970, para detectar mudança por
     /// fora antes de gravar.
     pub modified_ms: u64,
-    /// Não é texto UTF-8.
+    /// Não é texto.
     pub binary: bool,
     /// Passa de 16 MiB.
     pub too_large: bool,
+    /// A codificação em que ele está no disco. O `content` já vem em UTF-8.
+    pub encoding: Encoding,
 }
 
-/// Lê um arquivo de texto.
+/// Lê um arquivo de texto, em UTF-8 ou Windows-1252.
 #[tauri::command]
 pub async fn fs_read_text(app: AppHandle, path: String) -> IpcResult<TextFile> {
-    blocking(app, move |_, _| {
-        let path = Utf8PathBuf::from(path);
-        let meta = std::fs::metadata(&path).map_err(|e| IpcError::io(&path, e))?;
-        let modified_ms = modified_ms(&meta);
-        if meta.len() > MAX_TEXT_BYTES {
-            return Ok(TextFile {
-                path,
-                content: String::new(),
-                modified_ms,
-                binary: false,
-                too_large: true,
-            });
-        }
-        let bytes = std::fs::read(&path).map_err(|e| IpcError::io(&path, e))?;
-        let probe = &bytes[..bytes.len().min(8192)];
-        let (content, binary) = if probe.contains(&0) {
-            (String::new(), true)
-        } else {
-            match String::from_utf8(bytes) {
-                Ok(text) => (text, false),
-                Err(_) => (String::new(), true),
-            }
-        };
-        Ok(TextFile {
-            path,
-            content,
-            modified_ms,
-            binary,
-            too_large: false,
-        })
+    blocking(app, move |_, _| read_text(Utf8PathBuf::from(path))).await
+}
+
+fn read_text(path: Utf8PathBuf) -> IpcResult<TextFile> {
+    let meta = std::fs::metadata(&path).map_err(|e| IpcError::io(&path, e))?;
+    let too_large = meta.len() > MAX_TEXT_BYTES;
+    let decoded = if too_large {
+        None
+    } else {
+        decode(std::fs::read(&path).map_err(|e| IpcError::io(&path, e))?)
+    };
+    let binary = !too_large && decoded.is_none();
+    let (content, encoding) = decoded.unwrap_or_default();
+    Ok(TextFile {
+        path,
+        content,
+        modified_ms: modified_ms(&meta),
+        binary,
+        too_large,
+        encoding,
     })
-    .await
 }
 
 /// Grava um arquivo de texto e devolve o novo horário de modificação.
@@ -161,28 +153,62 @@ pub async fn fs_read_text(app: AppHandle, path: String) -> IpcResult<TextFile> {
 /// Com `expected_modified_ms`, recusa (`conflict`) se o arquivo mudou no
 /// disco desde que foi lido: alguém o alterou por fora, e gravar perderia
 /// essa mudança. A interface pergunta e chama de novo sem o campo.
+///
+/// O texto vai em `encoding`, UTF-8 se ela falta. Se ele tem um caractere que
+/// a codificação não tem, recusa (`unencodable`) e não toca no arquivo.
 #[tauri::command]
 pub async fn fs_write_text(
     app: AppHandle,
     path: String,
     content: String,
     expected_modified_ms: Option<u64>,
+    encoding: Option<Encoding>,
 ) -> IpcResult<u64> {
     blocking(app, move |_, _| {
-        let path = Utf8PathBuf::from(path);
-        if let (Some(expected), Ok(meta)) = (expected_modified_ms, std::fs::metadata(&path))
-            && modified_ms(&meta) != expected
-        {
-            return Err(IpcError::new(
-                codes::CONFLICT,
-                format!("{path} changed on disk since it was opened"),
-            ));
-        }
-        write_atomically(&path, &content).map_err(|e| IpcError::io(&path, e))?;
-        let meta = std::fs::metadata(&path).map_err(|e| IpcError::io(&path, e))?;
-        Ok(modified_ms(&meta))
+        write_text(
+            Utf8Path::new(&path),
+            &content,
+            expected_modified_ms,
+            encoding.unwrap_or_default(),
+        )
     })
     .await
+}
+
+fn write_text(
+    path: &Utf8Path,
+    content: &str,
+    expected_modified_ms: Option<u64>,
+    encoding: Encoding,
+) -> IpcResult<u64> {
+    if encoding == Encoding::Mixed {
+        return Err(IpcError::new(
+            codes::INVALID_ARGUMENT,
+            format!("{path} mixes two encodings: it can only be saved as UTF-8"),
+        ));
+    }
+    let bytes = encode(content, encoding).map_err(|e| {
+        let mut error = IpcError::new(
+            codes::UNENCODABLE,
+            format!(
+                "{path} was not saved: Windows-1252 has no \"{}\" (line {})",
+                e.character, e.line
+            ),
+        );
+        error.data = Some(serde_json::json!({ "character": e.character, "line": e.line }));
+        error
+    })?;
+    if let (Some(expected), Ok(meta)) = (expected_modified_ms, std::fs::metadata(path))
+        && modified_ms(&meta) != expected
+    {
+        return Err(IpcError::new(
+            codes::CONFLICT,
+            format!("{path} changed on disk since it was opened"),
+        ));
+    }
+    write_atomically(path, &bytes).map_err(|e| IpcError::io(path, e))?;
+    let meta = std::fs::metadata(path).map_err(|e| IpcError::io(path, e))?;
+    Ok(modified_ms(&meta))
 }
 
 /// Grava `content` em `path` sem deixar o arquivo pela metade: num
@@ -192,7 +218,7 @@ pub async fn fs_write_text(
 /// grava no arquivo que ele aponta, e o temporário fica ao lado desse. Sem a
 /// troca (outro programa segura o arquivo sem deixar renomear, a pasta não
 /// deixa criar arquivo), grava direto, como antes.
-fn write_atomically(path: &Utf8Path, content: &str) -> std::io::Result<()> {
+fn write_atomically(path: &Utf8Path, content: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -224,7 +250,7 @@ fn write_atomically(path: &Utf8Path, content: &str) -> std::io::Result<()> {
             .write(true)
             .create_new(true)
             .open(&tmp)?;
-        file.write_all(content.as_bytes())?;
+        file.write_all(content)?;
         file.sync_all()?;
         drop(file);
         // O modo do original (um script executável continua executável).
@@ -472,7 +498,9 @@ pub async fn fs_search(
         let mut found = Vec::new();
         walk(&root, 0, &mut |path| {
             let small = std::fs::metadata(path).is_ok_and(|m| m.len() <= MAX_SEARCH_BYTES);
-            if let Some(text) = small.then(|| std::fs::read_to_string(path).ok()).flatten() {
+            // Como o editor abre: o que ele mostra, a busca acha.
+            let bytes = small.then(|| std::fs::read(path).ok()).flatten();
+            if let Some((text, _)) = bytes.and_then(decode) {
                 for (index, line) in text.lines().enumerate() {
                     for m in matcher.find_iter(line) {
                         found.push(SearchMatch {
@@ -629,13 +657,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = utf8(dir.path()).join("m.v");
         std::fs::write(&path, "module velho; endmodule\n").unwrap();
-        write_atomically(&path, "module novo; endmodule\n").unwrap();
+        write_atomically(&path, b"module novo; endmodule\n").unwrap();
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             "module novo; endmodule\n"
         );
         // Um arquivo que ainda não existe também.
-        write_atomically(&utf8(dir.path()).join("n.v"), "x").unwrap();
+        write_atomically(&utf8(dir.path()).join("n.v"), b"x").unwrap();
         let mut names: Vec<_> = std::fs::read_dir(dir.path())
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
@@ -652,7 +680,7 @@ mod tests {
         let mut permissions = std::fs::metadata(&path).unwrap().permissions();
         permissions.set_readonly(true);
         std::fs::set_permissions(&path, permissions.clone()).unwrap();
-        assert!(write_atomically(&path, "depois").is_err());
+        assert!(write_atomically(&path, b"depois").is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "antes");
         #[allow(clippy::permissions_set_readonly_false)]
         permissions.set_readonly(false);
@@ -667,7 +695,7 @@ mod tests {
         std::fs::write(&real, "a").unwrap();
         let link = utf8(dir.path()).join("link.v");
         std::os::unix::fs::symlink(&real, &link).unwrap();
-        write_atomically(&link, "b").unwrap();
+        write_atomically(&link, b"b").unwrap();
         assert!(
             std::fs::symlink_metadata(&link)
                 .unwrap()
@@ -675,6 +703,101 @@ mod tests {
                 .is_symlink()
         );
         assert_eq!(std::fs::read_to_string(&real).unwrap(), "b");
+    }
+
+    /// Um fonte como os editores antigos do Windows gravavam: acentos e aspas
+    /// em Windows-1252, com CRLF.
+    const OLD_SOURCE: &[u8] = b"// m\xF3dulo \x93x\x94\r\nmodule m;\r\nendmodule\r\n";
+
+    fn old_source() -> (tempfile::TempDir, Utf8PathBuf) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = utf8(dir.path()).join("m.v");
+        std::fs::write(&path, OLD_SOURCE).unwrap();
+        (dir, path)
+    }
+
+    #[test]
+    fn a_windows_1252_file_opens_with_its_accents() {
+        let (_dir, path) = old_source();
+        let file = read_text(path.clone()).unwrap();
+        assert_eq!(file.content, "// módulo “x”\r\nmodule m;\r\nendmodule\r\n");
+        assert_eq!(file.encoding, Encoding::Windows1252);
+        assert!(!file.binary && !file.too_large);
+        // Abrir não toca no arquivo.
+        assert_eq!(std::fs::read(&path).unwrap(), OLD_SOURCE);
+    }
+
+    #[test]
+    fn saving_without_converting_keeps_the_encoding() {
+        let (_dir, path) = old_source();
+        let file = read_text(path.clone()).unwrap();
+        let saved = write_text(
+            &path,
+            &file.content,
+            Some(file.modified_ms),
+            Encoding::Windows1252,
+        )
+        .unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), OLD_SOURCE);
+        // Com uma linha nova, só ela muda.
+        let edited = format!("{}// €ção\r\n", file.content);
+        write_text(&path, &edited, Some(saved), Encoding::Windows1252).unwrap();
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            [OLD_SOURCE, b"// \x80\xE7\xE3o\r\n"].concat()
+        );
+    }
+
+    #[test]
+    fn converting_writes_the_same_text_in_utf8() {
+        let (_dir, path) = old_source();
+        let file = read_text(path.clone()).unwrap();
+        write_text(&path, &file.content, None, Encoding::Utf8).unwrap();
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            "// módulo “x”\r\nmodule m;\r\nendmodule\r\n".as_bytes()
+        );
+        let converted = read_text(path).unwrap();
+        assert_eq!(converted.content, file.content);
+        assert_eq!(converted.encoding, Encoding::Utf8);
+    }
+
+    #[test]
+    fn a_character_the_encoding_cannot_hold_saves_nothing() {
+        let (_dir, path) = old_source();
+        let error =
+            write_text(&path, "// ok\r\n// a → b\r\n", None, Encoding::Windows1252).unwrap_err();
+        assert_eq!(error.code, codes::UNENCODABLE);
+        assert_eq!(
+            error.data,
+            Some(serde_json::json!({ "character": "→", "line": 2 }))
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), OLD_SOURCE);
+    }
+
+    #[test]
+    fn a_file_with_two_encodings_is_only_saved_as_utf8() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = utf8(dir.path()).join("m.v");
+        let mixed = b"// \xC3\xA9\n// \xE9\n";
+        std::fs::write(&path, mixed).unwrap();
+        let file = read_text(path.clone()).unwrap();
+        assert_eq!(file.encoding, Encoding::Mixed);
+        let error = write_text(&path, &file.content, None, file.encoding).unwrap_err();
+        assert_eq!(error.code, codes::INVALID_ARGUMENT);
+        assert_eq!(std::fs::read(&path).unwrap(), mixed);
+        write_text(&path, &file.content, None, Encoding::Utf8).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), "// é\n// é\n".as_bytes());
+    }
+
+    #[test]
+    fn a_file_with_null_bytes_is_still_binary() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = utf8(dir.path()).join("m.bin");
+        std::fs::write(&path, b"\xE9\0\x01").unwrap();
+        let file = read_text(path).unwrap();
+        assert!(file.binary);
+        assert_eq!(file.content, "");
     }
 
     #[test]
