@@ -89,6 +89,7 @@ studio/
     src/watcher.rs           vigia da pasta do projeto (notify)
     src/wave_tab.rs          a onda numa aba: o servidor local do cliente web do Surfer
     src/toolchain.rs         onde está o aurora do servidor e o bundle dele
+    src/encoding.rs          a codificação dos arquivos de texto (UTF-8 e Windows-1252)
     src/settings.rs          preferências e recentes (settings.json)
     src/state.rs, error.rs   estado do aplicativo e o erro dos comandos
     tests/flows.rs           os fluxos rodando de verdade, pelo servidor, contra o bundle
@@ -215,6 +216,11 @@ lixeira do sistema (crate `trash`), como a AURORA.
 Gravar recebe o horário de modificação lido ao abrir. Se o arquivo mudou
 por fora, o backend recusa com `conflict` e a interface pergunta:
 sobrescrever, recarregar ou cancelar.
+
+O arquivo que não está em UTF-8 é lido como Windows-1252 (`encoding.rs`), e o
+`DocInfo` do editor guarda a codificação, que a gravação mantém. Só o
+usuário converte: pelo item da barra de status, pelo menu Arquivo ou no
+diálogo que aparece quando o texto não cabe na codificação do arquivo.
 
 `watcher.rs` vigia a pasta do projeto (crate `notify`), junta os caminhos
 por 300 ms e emite `studio://fs-changed`. O que muda em `.aurora8/` e `.git/`

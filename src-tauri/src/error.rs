@@ -28,6 +28,9 @@ pub mod codes {
     pub const OUTSIDE_PROJECT: &str = "outside_project";
     /// O arquivo mudou no disco desde que foi aberto.
     pub const CONFLICT: &str = "conflict";
+    /// O texto tem um caractere que a codificação do arquivo não tem: nada
+    /// foi gravado.
+    pub const UNENCODABLE: &str = "unencodable";
     /// O arquivo ou a pasta já existe.
     pub const EXISTS: &str = "exists";
     /// Argumento inválido vindo da interface.

@@ -281,12 +281,17 @@ export interface DirEntry {
   testbench_name: boolean;
 }
 
+/** A codificação de um arquivo no disco. `mixed`: linhas em UTF-8 e linhas
+ * em Windows-1252; só se grava convertido para UTF-8. */
+export type TextEncoding = 'utf-8' | 'windows-1252' | 'mixed';
+
 export interface TextFile {
   path: string;
   content: string;
   modified_ms: number;
   binary: boolean;
   too_large: boolean;
+  encoding: TextEncoding;
 }
 
 export interface FileStat {

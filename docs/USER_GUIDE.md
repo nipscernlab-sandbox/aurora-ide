@@ -99,7 +99,9 @@ e item pode ser escondido (seção 2.4).
   numa aba do editor. Ctrl+Alt+B esconde e mostra.
 - **Barra de status**: o que está sendo feito agora e há quanto tempo, ou
   como terminou a última operação. Clicar nos contadores de problemas abre
-  o painel Problemas; clicar no bundle abre as Ferramentas da AURORA. No
+  o painel Problemas; clicar no bundle abre as Ferramentas da AURORA. A
+  codificação do arquivo aberto aparece ao lado do cursor e, fora do UTF-8,
+  o clique nela oferece a conversão. No
   fim, três botões mostram e escondem a barra lateral esquerda, o painel e
   a barra lateral direita, como Ctrl+B, Ctrl+J e Ctrl+Alt+B; o da região
   escondida fica apagado.
@@ -1146,6 +1148,8 @@ status está escondida; Esc duas vezes não sai do zen, Ctrl+K Z sai.
 | "Falta um componente do bundle" | Ferramentas da AURORA > Não instalados > Instalar |
 | A simulação não termina | o testbench chega ao `$finish`? Use Parar, ou defina um prazo em Preferências > Simulação |
 | "O projeto não tem módulo de topo" | botão direito num módulo, no explorador > Definir como topo; ou Projeto > Escolher o módulo de topo |
+| O arquivo antigo aparece como Windows-1252 na barra de status | ele foi salvo por um editor antigo do Windows. Abre e salva normalmente; para passá-lo a UTF-8, clique em Windows-1252 ou use Arquivo > Converter para UTF-8 |
+| O arquivo não foi salvo por causa de um caractere | a Windows-1252 não tem esse caractere (`→`, por exemplo): converta o arquivo para UTF-8 no próprio aviso, ou troque o caractere |
 | "O processador ainda não foi compilado" | C± (F6) com o processador no alvo |
 | O Verilator falha por falta de compilador | instale g++ (ou clang++), make e Perl; ou indique a pasta deles em Preferências > Bundle da AURORA > Compilador do Verilator |
 | O surfer-aurora fecha logo ao abrir | sem display gráfico, ou onda inválida; o log dele fica em `.aurora8/Temp/surfer/<onda>.log` |

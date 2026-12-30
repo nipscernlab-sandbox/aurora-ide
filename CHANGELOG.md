@@ -44,6 +44,12 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
   usuário passa na frente, e a rodada roda de novo depois dele. Trocar o
   alvo recomeça o watch no alvo novo. Precisa da AURORA com o método
   `flow.watch`.
+- Arquivo de texto em **Windows-1252**, o que editores antigos do Windows
+  gravavam: abre com os acentos, em vez de aparecer como binário, e a busca
+  no projeto o acha. A barra de status mostra a codificação do arquivo; o
+  clique nela, ou Arquivo > Converter para UTF-8, converte. Salvar sem
+  converter mantém a codificação, e, se o texto tiver um caractere que ela
+  não tem, a IDE diz qual é e não grava nada.
 
 ### Alterado
 
@@ -70,6 +76,9 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- Um arquivo aberto que outro programa regravava como binário ficava vazio
+  no editor, e o Ctrl+S apagava o conteúdo dele. Agora a aba mostra o aviso
+  de arquivo binário.
 - Recomeçar um exercício dizia sempre `<módulo>.v`; agora diz o nome do
   arquivo do exercício.
 - Com a preferência Salvar ao trocar de aba ou de janela, sair do editor
