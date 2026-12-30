@@ -91,6 +91,7 @@ campos de texto, em `src/main.tsx`).
 | `npm run build` | os tipos e o empacotamento da interface (Vite) |
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
+| `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |
 | `npm run tauri build` | o aplicativo inteiro e os instaladores da plataforma |
 
 Os testes de `src-tauri/tests/flows.rs` rodam, pelo servidor da AURORA,
