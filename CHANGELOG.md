@@ -77,6 +77,9 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
   ligado, isso rodava a simulação de novo sem nada ter mudado. Agora o
   salvar automático grava só a aba alterada; o Ctrl+S continua gravando
   sempre.
+- Numa tela menor que 1440x900 (um notebook de 2880x1800 a 200%, por
+  exemplo), a janela abria com o topo fora da tela, sem os botões de
+  minimizar, maximizar e fechar. Agora ela encolhe para caber (#5).
 
 ## [8.1.0] - 2026-11-09
 
