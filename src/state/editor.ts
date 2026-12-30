@@ -848,7 +848,16 @@ async function reload(path: string): Promise<void> {
     useEditor.setState((state) => ({
       docs: {
         ...state.docs,
-        [path]: { ...state.docs[path], modifiedMs: file.modified_ms, savedVersion: model.getAlternativeVersionId(), deleted: false },
+        // O arquivo pode ter deixado de ser texto. Sem o `binary`, o editor
+        // ficava vazio, e salvar apagava o arquivo.
+        [path]: {
+          ...state.docs[path],
+          modifiedMs: file.modified_ms,
+          savedVersion: model.getAlternativeVersionId(),
+          binary: file.binary,
+          tooLarge: file.too_large,
+          deleted: false,
+        },
       },
       tabs: state.tabs.map((t) => (t.path === path ? { ...t, dirty: false } : t)),
     }));

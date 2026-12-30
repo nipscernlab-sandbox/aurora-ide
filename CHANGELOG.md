@@ -70,6 +70,9 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- Um arquivo aberto que outro programa regravava como binário ficava vazio
+  no editor, e o Ctrl+S apagava o conteúdo dele. Agora a aba mostra o aviso
+  de arquivo binário.
 - Recomeçar um exercício dizia sempre `<módulo>.v`; agora diz o nome do
   arquivo do exercício.
 - Com a preferência Salvar ao trocar de aba ou de janela, sair do editor
