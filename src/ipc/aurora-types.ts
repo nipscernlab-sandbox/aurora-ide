@@ -7,87 +7,243 @@
 
 /* eslint-disable */
 /**
- * A linguagem de um arquivo do projeto. Em JSON: `"verilog"`, `"vhdl"` ou
- * `"python"`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SourceLanguage".
- */
-export type SourceLanguage = 'verilog' | 'vhdl' | 'python';
-/**
  * Em qual lista do `.spf` um arquivo fica. Em JSON: `"synthesizable"` ou
  * `"testbench"`.
  *
  * [`Project::add_verilog`] decide o papel pelo conteúdo, como a AURORA
  * ([`classify`](crate::verilog::classify)); [`Project::add_file`] recebe o
  * papel de quem chama. Um arquivo fica numa lista só.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FileRole".
  */
-export type FileRole = 'synthesizable' | 'testbench';
+export type FileRole =
+  /**
+   * Entra na síntese e na simulação.
+   */
+  | 'synthesizable'
+  /**
+   * Só entra na simulação.
+   */
+  | 'testbench';
 /**
- * Um passo de uma operação. Em JSON, em `snake_case` (`"pre_assemble"`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Step".
+ * A linguagem de um arquivo do projeto. Em JSON: `"verilog"`, `"vhdl"` ou
+ * `"python"`.
  */
-export type Step =
-  | 'preprocess'
-  | 'compile'
-  | 'pre_assemble'
-  | 'assemble'
-  | 'check_syntax'
-  | 'lint'
-  | 'analyze'
-  | 'elaborate'
-  | 'verilate'
-  | 'simulate'
-  | 'synthesize'
-  | 'graph'
-  | 'render'
-  | 'fit'
-  | 'bitstream'
-  | 'timing'
-  | 'program';
+export type SourceLanguage =
+  /**
+   * Verilog ou SystemVerilog: `.v` e `.sv`. Simula no Icarus ou no
+   * Verilator; é o que a síntese, a hierarquia pelo Icarus e as placas
+   * leem.
+   */
+  | 'verilog'
+  /**
+   * VHDL: `.vhd` e `.vhdl`, em qualquer caixa. Simula no GHDL.
+   */
+  | 'vhdl'
+  /**
+   * Python: um testbench do cocotb (`.py`).
+   */
+  | 'python';
 /**
  * Linguagem do programa de um processador. Em JSON: `"cmm"` ou `"cpp"`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Language".
  */
-export type Language = 'cmm' | 'cpp';
+export type Language =
+  /**
+   * C±, compilado pelo `cmmcomp`.
+   */
+  | 'cmm'
+  /**
+   * C, compilado pelo `cppcomp`. A AURORA e o YANC chamam de "cpp" e
+   * usam a extensão `.cpp`.
+   */
+  | 'cpp';
 /**
  * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Status".
  */
-export type Status = 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+export type Status =
+  /**
+   * Todos os passos terminaram com código 0 e os artefatos foram gerados.
+   */
+  | 'succeeded'
+  /**
+   * Uma ferramenta recusou a entrada (código de saída diferente de 0).
+   */
+  | 'failed'
+  /**
+   * Uma ferramenta morreu (sinal no Unix, exceção no Windows). É defeito da
+   * ferramenta, não do código do usuário.
+   */
+  | 'crashed'
+  /**
+   * As ferramentas terminaram bem, mas faltou algum artefato obrigatório.
+   */
+  | 'incomplete'
+  /**
+   * O cancelamento foi pedido ([`CancelToken`](crate::CancelToken)): o
+   * passo que rodava foi encerrado e os seguintes não rodaram.
+   */
+  | 'cancelled'
+  /**
+   * Um passo passou do prazo e a AURORA o encerrou. Numa simulação, é o
+   * testbench que não chega ao `$finish`.
+   */
+  | 'timed_out';
+/**
+ * Um passo de uma operação. Em JSON, em `snake_case` (`"pre_assemble"`).
+ */
+export type Step =
+  /**
+   * `cpppp`, do YANC até a 6.x, nos relatórios antigos (o `cppcomp` da
+   * 7.1 pré-processa).
+   */
+  | 'preprocess'
+  /**
+   * `cmmcomp` ou `cppcomp`: fonte para assembly.
+   */
+  | 'compile'
+  /**
+   * `appcomp`, do YANC até a 6.x, nos relatórios antigos (o `asmcomp` da
+   * 7.1 faz as duas passadas).
+   */
+  | 'pre_assemble'
+  /**
+   * `asmcomp`: assembly para Verilog e memórias.
+   */
+  | 'assemble'
+  /**
+   * `iverilog -t null`: só confere se o Verilog elabora.
+   */
+  | 'check_syntax'
+  /**
+   * `verilator --lint-only`: a verificação mais rigorosa (larguras, sinais
+   * sem uso), com `aurora check --lint`.
+   */
+  | 'lint'
+  /**
+   * `ghdl -i`: lê os arquivos VHDL para a biblioteca de trabalho; os
+   * erros de sintaxe aparecem aqui.
+   */
+  | 'analyze'
+  /**
+   * `iverilog`: Verilog para o `.vvp` do Icarus. No VHDL, `ghdl -m`: a
+   * análise de cada unidade na ordem das dependências e a elaboração.
+   */
+  | 'elaborate'
+  /**
+   * `verilator --binary`: Verilog para um executável C++.
+   */
+  | 'verilate'
+  /**
+   * `vvp`, o executável do Verilator ou o GHDL rodando o testbench.
+   */
+  | 'simulate'
+  /**
+   * `yosys`: Verilog para netlist JSON. Numa placa, o `quartus_map`
+   * (Analysis & Synthesis do Quartus).
+   */
+  | 'synthesize'
+  /**
+   * `yosys show`: netlist para o grafo do esquemático (`.dot`).
+   */
+  | 'graph'
+  /**
+   * `dot`: grafo do esquemático para SVG.
+   */
+  | 'render'
+  /**
+   * `quartus_fit`: posiciona e roteia o design na FPGA da placa (Fitter).
+   */
+  | 'fit'
+  /**
+   * `quartus_asm`: os arquivos de gravação (`.sof`, `.rbf`, `.svf`), no
+   * Assembler do Quartus.
+   */
+  | 'bitstream'
+  /**
+   * `quartus_sta`: a análise de tempo (Timing Analyzer), com a folga e a
+   * Fmax de cada clock.
+   */
+  | 'timing'
+  /**
+   * `quartus_pgm`: grava o `.sof` na FPGA da placa pelo cabo JTAG.
+   */
+  | 'program';
 /**
  * As ferramentas que a AURORA sabe orquestrar.
  *
  * Em JSON e em [`Display`](fmt::Display), cada uma aparece pelo nome do
  * programa ([`Tool::binary_name`]).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Tool".
  */
 export type Tool =
+  /**
+   * Compilador C± do YANC: `.cmm` para `.asm`.
+   */
   | 'cmmcomp'
+  /**
+   * Pré-assembler do YANC até a 6.x, que contava instruções e variáveis
+   * do `.asm`. Na 7.1 é a primeira passada do [`Tool::Asmcomp`]; fica aqui
+   * para os relatórios de builds antigos.
+   */
   | 'appcomp'
+  /**
+   * Assembler do YANC: `.asm` para o Verilog do processador, as memórias
+   * `.mif` e o testbench.
+   */
   | 'asmcomp'
+  /**
+   * Pré-processador do fluxo C do YANC até a 6.x (`#include`,
+   * `#define`). Na 7.1 faz parte do [`Tool::Cppcomp`]; fica aqui para os
+   * relatórios de builds antigos.
+   */
   | 'cpppp'
+  /**
+   * Compilador C do YANC: `.cpp` para `.asm`, com o pré-processador.
+   */
   | 'cppcomp'
+  /**
+   * Compilador do Icarus Verilog.
+   */
   | 'iverilog'
+  /**
+   * Simulador do Icarus: executa o `.vvp` que o `iverilog` gera.
+   */
   | 'vvp'
+  /**
+   * Verilator: compila o Verilog para um executável C++ e o roda como
+   * simulação, com o compilador de [`SystemCompiler`].
+   */
   | 'verilator'
+  /**
+   * GHDL: analisa, elabora e simula VHDL.
+   */
   | 'ghdl'
+  /**
+   * Yosys: sintetiza Verilog para netlist e gera o grafo do esquemático.
+   */
   | 'yosys'
+  /**
+   * `dot` do Graphviz: desenha o grafo do esquemático em SVG.
+   */
   | 'dot'
+  /**
+   * O visualizador de ondas surfer-aurora. Aplicação gráfica: abre e fica
+   * aberta.
+   */
   | 'surfer'
+  /**
+   * O openFPGALoader: grava um bitstream (`.rbf`, `.svf`) na placa pelo
+   * cabo USB dela.
+   */
   | 'openfpgaloader'
+  /**
+   * O Quartus Prime do sistema, que compila para as placas Intel
+   * ([`crate::fpga`]). Cada passo roda um programa de linha de comando
+   * dele (`quartus_map`, `quartus_fit`, `quartus_asm`, `quartus_sta`);
+   * não vem no bundle ([`crate::fpga::Quartus`]).
+   */
   | 'quartus'
+  /**
+   * O Perl que executa o script `verilator`, parte do [`SystemCompiler`]:
+   * do sistema no Linux e no macOS, do bundle no Windows.
+   */
   | 'perl';
 /**
  * Como um processo terminou.
@@ -99,29 +255,47 @@ export type Tool =
  * Um código de saída e um sinal são coisas diferentes: `msg_internal` do
  * `cppcomp` chama `abort()`, e um `asmcomp` que perde um `fopen` morre por
  * segfault. Nenhum dos dois é um "erro de compilação" do usuário.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Termination".
  */
 export type Termination =
+  /**
+   * Terminou com um código de saída.
+   */
   | {
       kind: 'exited';
       value: number;
     }
+  /**
+   * Morto por sinal (só Unix).
+   */
   | {
       kind: 'signaled';
       value: number;
     }
+  /**
+   * Terminou com um código NTSTATUS de exceção (só Windows), por exemplo
+   * `0xC0000005`, violação de acesso.
+   */
   | {
       kind: 'exception';
       value: number;
     }
+  /**
+   * A AURORA encerrou o processo porque a operação foi cancelada
+   * ([`CancelToken::cancel`]).
+   */
   | {
       kind: 'cancelled';
     }
+  /**
+   * A AURORA encerrou o processo porque ele passou do prazo (por exemplo,
+   * [`SimulationOptions::timeout`](crate::SimulationOptions::timeout)).
+   */
   | {
       kind: 'timed_out';
     }
+  /**
+   * O sistema não informou nem código nem sinal.
+   */
   | {
       kind: 'unknown';
     };
@@ -130,42 +304,132 @@ export type Termination =
  * Unknown`) serve para ordenar do mais grave ao menos grave.
  *
  * Em JSON: `"error"`, `"warning"`, `"info"`, `"unknown"`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Severity".
  */
-export type Severity = 'error' | 'warning' | 'info' | 'unknown';
+export type Severity =
+  /**
+   * A ferramenta recusou a entrada.
+   */
+  | 'error'
+  /**
+   * A ferramenta aceitou, mas avisou (`Heads up on line`, `%Warning-`).
+   */
+  | 'warning'
+  /**
+   * Mensagem informativa (`Info:`, `Sweet:`, resumos de contagem).
+   */
+  | 'info'
+  /**
+   * Linha que o parser não reconheceu.
+   */
+  | 'unknown';
 /**
  * O papel de um arquivo produzido por uma operação. Em JSON, em
  * `snake_case` (`"data_memory"`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ArtifactKind".
  */
 export type ArtifactKind =
+  /**
+   * `<nome>/<nome>/<nome>.asm`, na pasta de saída do processador.
+   */
   | 'assembly'
+  /**
+   * `<nome>/<nome>/<nome>.v`, o processador sintetizável.
+   */
   | 'verilog'
+  /**
+   * `<nome>/<nome>/<nome>_data.mif`
+   */
   | 'data_memory'
+  /**
+   * `<nome>/<nome>/<nome>_inst.mif`
+   */
   | 'instruction_memory'
+  /**
+   * `<nome>/<nome>/<nome>_tb.v`: o testbench que o `asmcomp` gera, que
+   * roda na pasta de saída.
+   */
   | 'testbench'
+  /**
+   * `<temp>/pp.cpp`, saída do `cpppp` do YANC até a 6.x, nos relatórios
+   * antigos.
+   */
   | 'preprocessed_source'
+  /**
+   * `<nome>/<nome>/pc_<nome>_mem.txt`, liga endereço de instrução a linha
+   * do fonte.
+   */
   | 'program_counter_map'
+  /**
+   * `<nome>/<nome>/src_lines.txt`: o texto de cada linha do fonte.
+   */
   | 'source_translation'
+  /**
+   * `<nome>/<nome>/trad_opcode.txt`
+   */
   | 'opcode_translation'
+  /**
+   * `<nome>/<nome>/prog_log.txt`: as variáveis, o número de instruções
+   * e a pasta do fonte.
+   */
   | 'compiler_log'
+  /**
+   * `<nome>/<nome>/app_log.txt`
+   */
   | 'pre_assembler_log'
+  /**
+   * O `.vvp` do Icarus.
+   */
   | 'icarus_image'
+  /**
+   * O executável que o Verilator gerou.
+   */
   | 'verilated_model'
+  /**
+   * Onda da simulação (VCD ou FST).
+   */
   | 'waveform'
+  /**
+   * `<nome>/<nome>/output_<n>.txt`, escrito pelo testbench.
+   */
   | 'simulation_output'
+  /**
+   * Netlist JSON do Yosys.
+   */
   | 'netlist'
+  /**
+   * Grafo do esquemático (`.dot`), gerado pelo Yosys.
+   */
   | 'schematic_graph'
+  /**
+   * Esquemático SVG, desenhado pelo `dot`.
+   */
   | 'schematic'
+  /**
+   * As estatísticas do `stat -json` do Yosys (`stat.json`).
+   */
   | 'synthesis_statistics'
+  /**
+   * O topo da placa que a AURORA gera (`aurora_board_top.v`).
+   */
   | 'board_top'
+  /**
+   * As configurações do projeto do Quartus (`.qsf`): a FPGA, os fontes e
+   * os pinos.
+   */
   | 'quartus_project'
+  /**
+   * O arquivo de gravação do Quartus (`.sof`, SRAM Object File), que o
+   * `quartus_pgm` grava.
+   */
   | 'sram_object'
+  /**
+   * O bitstream cru, sem compressão (`.rbf`, Raw Binary File), que o
+   * openFPGALoader grava.
+   */
   | 'raw_binary'
+  /**
+   * A gravação como vetores JTAG (`.svf`, Serial Vector Format), que o
+   * openFPGALoader também grava.
+   */
   | 'serial_vector_format';
 /**
  * O que aconteceu durante uma operação, avisado na hora em que acontece.
@@ -182,100 +446,44 @@ export type ArtifactKind =
  *
  * Os mesmos dados chegam depois no resultado da operação
  * ([`StepReport`](crate::StepReport)); os eventos só os adiantam.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Event".
  */
 export type Event =
+  /**
+   * Um passo começou: o processo vai ser iniciado.
+   */
   | {
       /**
-       * Um passo de uma operação. Em JSON, em `snake_case` (`"pre_assemble"`).
+       * Qual passo.
        */
-      step:
-        | 'preprocess'
-        | 'compile'
-        | 'pre_assemble'
-        | 'assemble'
-        | 'check_syntax'
-        | 'lint'
-        | 'analyze'
-        | 'elaborate'
-        | 'verilate'
-        | 'simulate'
-        | 'synthesize'
-        | 'graph'
-        | 'render'
-        | 'fit'
-        | 'bitstream'
-        | 'timing'
-        | 'program';
+      step: Step;
       /**
        * A ferramenta.
        */
-      tool:
-        | 'cmmcomp'
-        | 'appcomp'
-        | 'asmcomp'
-        | 'cpppp'
-        | 'cppcomp'
-        | 'iverilog'
-        | 'vvp'
-        | 'verilator'
-        | 'ghdl'
-        | 'yosys'
-        | 'dot'
-        | 'surfer'
-        | 'openfpgaloader'
-        | 'quartus'
-        | 'perl';
-      command: Invocation2;
+      tool: Tool;
+      /**
+       * O que vai ser executado.
+       */
+      command: Invocation;
       event: 'step_started';
     }
+  /**
+   * Uma linha que o processo escreveu, sem o fim de linha. Linhas de
+   * stdout e de stderr chegam na ordem em que a AURORA as leu, que pode não
+   * ser exatamente a ordem em que o processo as escreveu.
+   */
   | {
       /**
-       * Um passo de uma operação. Em JSON, em `snake_case` (`"pre_assemble"`).
+       * O passo que escreveu.
        */
-      step:
-        | 'preprocess'
-        | 'compile'
-        | 'pre_assemble'
-        | 'assemble'
-        | 'check_syntax'
-        | 'lint'
-        | 'analyze'
-        | 'elaborate'
-        | 'verilate'
-        | 'simulate'
-        | 'synthesize'
-        | 'graph'
-        | 'render'
-        | 'fit'
-        | 'bitstream'
-        | 'timing'
-        | 'program';
+      step: Step;
       /**
        * A ferramenta que escreveu.
        */
-      tool:
-        | 'cmmcomp'
-        | 'appcomp'
-        | 'asmcomp'
-        | 'cpppp'
-        | 'cppcomp'
-        | 'iverilog'
-        | 'vvp'
-        | 'verilator'
-        | 'ghdl'
-        | 'yosys'
-        | 'dot'
-        | 'surfer'
-        | 'openfpgaloader'
-        | 'quartus'
-        | 'perl';
+      tool: Tool;
       /**
        * stdout ou stderr.
        */
-      stream: 'stdout' | 'stderr';
+      stream: Stream;
       /**
        * A linha, decodificada como UTF-8 (bytes inválidos viram `U+FFFD`).
        */
@@ -292,72 +500,22 @@ export type Event =
       diagnostic: boolean;
       event: 'output';
     }
+  /**
+   * O processo do passo terminou.
+   */
   | {
       /**
-       * Um passo de uma operação. Em JSON, em `snake_case` (`"pre_assemble"`).
+       * Qual passo.
        */
-      step:
-        | 'preprocess'
-        | 'compile'
-        | 'pre_assemble'
-        | 'assemble'
-        | 'check_syntax'
-        | 'lint'
-        | 'analyze'
-        | 'elaborate'
-        | 'verilate'
-        | 'simulate'
-        | 'synthesize'
-        | 'graph'
-        | 'render'
-        | 'fit'
-        | 'bitstream'
-        | 'timing'
-        | 'program';
+      step: Step;
       /**
        * A ferramenta.
        */
-      tool:
-        | 'cmmcomp'
-        | 'appcomp'
-        | 'asmcomp'
-        | 'cpppp'
-        | 'cppcomp'
-        | 'iverilog'
-        | 'vvp'
-        | 'verilator'
-        | 'ghdl'
-        | 'yosys'
-        | 'dot'
-        | 'surfer'
-        | 'openfpgaloader'
-        | 'quartus'
-        | 'perl';
+      tool: Tool;
       /**
        * Como terminou.
        */
-      termination:
-        | {
-            kind: 'exited';
-            value: number;
-          }
-        | {
-            kind: 'signaled';
-            value: number;
-          }
-        | {
-            kind: 'exception';
-            value: number;
-          }
-        | {
-            kind: 'cancelled';
-          }
-        | {
-            kind: 'timed_out';
-          }
-        | {
-            kind: 'unknown';
-          };
+      termination: Termination;
       /**
        * Duração, em milissegundos.
        */
@@ -367,32 +525,77 @@ export type Event =
 /**
  * De qual saída do processo veio uma linha. Em JSON: `"stdout"` ou
  * `"stderr"`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Stream".
  */
-export type Stream = 'stdout' | 'stderr';
-/**
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ResultTag".
- */
+export type Stream =
+  /**
+   * Saída padrão. Numa simulação, é onde sai o `$display` do testbench.
+   */
+  | 'stdout'
+  /**
+   * Saída de erro.
+   */
+  | 'stderr';
 export type ResultTag = 'result';
 /**
  * Um recurso experimental. Em JSON e na CLI, pelo identificador (`fpga`,
  * `assistant`, `git`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Feature".
  */
-export type Feature = 'fpga' | 'assistant' | 'git';
+export type Feature =
+  /**
+   * A placa FPGA: as ligações do `fpga.json`, a compilação pelo Quartus
+   * Prime e a gravação na placa (`aurora fpga`, a aba Placa FPGA do
+   * Studio).
+   */
+  | 'fpga'
+  /**
+   * O assistente de IA: o `aurora mcp` (as ferramentas da AURORA para um
+   * agente), o `aurora chat` e a vista Assistente do Studio, sobre o
+   * Claude Code instalado na máquina (o crate `aurora-agent`).
+   */
+  | 'assistant'
+  /**
+   * O controle de versão: os métodos `git.*` e `github.*` e as vistas
+   * Controle de versão e Perfil do Studio, sobre o git instalado na
+   * máquina (o crate `aurora-git`).
+   */
+  | 'git';
+/**
+ * O cabo de gravação embutido na placa.
+ */
+export type Cable =
+  /**
+   * USB-Blaster (FT245 e um CPLD).
+   */
+  | 'usb-blaster'
+  /**
+   * USB-Blaster II (EZ-USB FX2). O openFPGALoader só o usa com o firmware
+   * `blaster_6810.hex`, que vem com o Quartus.
+   */
+  | 'usb-blasterII';
+/**
+ * A direção de um sinal da placa, do ponto de vista do FPGA.
+ */
+export type SignalDirection =
+  /**
+   * Entra no FPGA: clock, botão, chave.
+   */
+  | 'input'
+  /**
+   * Sai do FPGA: LED, display.
+   */
+  | 'output';
+/**
+ * O padrão de I/O de um sinal.
+ */
+export type IoStandard = string | string[];
 /**
  * Um periférico da placa: o tipo e os sinais dele. A placa virtual simula
  * cada um nos pinos, como a placa de verdade os liga ao FPGA.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Peripheral".
  */
 export type Peripheral =
+  /**
+   * Chaves deslizantes: o bit fica no valor da chave.
+   */
   | {
       /**
        * O sinal de entrada.
@@ -400,6 +603,10 @@ export type Peripheral =
       signal: string;
       kind: 'switches';
     }
+  /**
+   * Botões: o bit muda enquanto o botão está apertado (vai a 0 num sinal
+   * ativo em baixo, como os KEY das placas da Terasic).
+   */
   | {
       /**
        * O sinal de entrada.
@@ -407,6 +614,9 @@ export type Peripheral =
       signal: string;
       kind: 'buttons';
     }
+  /**
+   * LEDs, um por bit.
+   */
   | {
       /**
        * O sinal de saída.
@@ -415,9 +625,14 @@ export type Peripheral =
       /**
        * A cor dos LEDs.
        */
-      color: 'red' | 'green' | 'blue' | 'yellow';
+      color: LedColor;
       kind: 'leds';
     }
+  /**
+   * Displays de 7 segmentos, um sinal por dígito, da esquerda para a
+   * direita. Bit 0 é o segmento a, bit 6 o segmento g; um oitavo bit é o
+   * ponto decimal.
+   */
   | {
       /**
        * Os dígitos, da esquerda para a direita.
@@ -425,6 +640,10 @@ export type Peripheral =
       digits: string[];
       kind: 'seven_segment';
     }
+  /**
+   * Saída de vídeo VGA (ou o vídeo paralelo de um transmissor HDMI): a
+   * placa virtual remonta a imagem pelos sinais de sincronismo.
+   */
   | {
       /**
        * O canal vermelho.
@@ -457,6 +676,9 @@ export type Peripheral =
       clock?: string | null;
       kind: 'vga';
     }
+  /**
+   * Teclado PS/2: o projeto recebe os quadros do teclado nos dois fios.
+   */
   | {
       /**
        * O relógio do teclado (entrada do FPGA).
@@ -468,6 +690,9 @@ export type Peripheral =
       data: string;
       kind: 'ps2';
     }
+  /**
+   * Porta serial (UART).
+   */
   | {
       /**
        * O que o projeto transmite (saída do FPGA).
@@ -484,40 +709,32 @@ export type Peripheral =
       kind: 'uart';
     };
 /**
- * O cabo de gravação embutido na placa.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Cable".
- */
-export type Cable = 'usb-blaster' | 'usb-blasterII';
-/**
- * A direção de um sinal da placa, do ponto de vista do FPGA.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SignalDirection".
- */
-export type SignalDirection = 'input' | 'output';
-/**
- * O padrão de I/O de um sinal.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "IoStandard".
- */
-export type IoStandard = string | string[];
-/**
  * A cor de um LED.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LedColor".
  */
-export type LedColor = 'red' | 'green' | 'blue' | 'yellow';
+export type LedColor =
+  /**
+   * Vermelho.
+   */
+  | 'red'
+  /**
+   * Verde.
+   */
+  | 'green'
+  /**
+   * Azul.
+   */
+  | 'blue'
+  /**
+   * Amarelo.
+   */
+  | 'yellow';
 /**
  * De onde vem um bit de entrada.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BitSource".
  */
 export type BitSource =
+  /**
+   * Um bit de um sinal da placa, invertido ou não.
+   */
   | {
       /**
        * O sinal.
@@ -533,6 +750,9 @@ export type BitSource =
       invert: boolean;
       kind: 'pin';
     }
+  /**
+   * Um valor fixo.
+   */
   | {
       /**
        * O valor.
@@ -541,15 +761,49 @@ export type BitSource =
       kind: 'constant';
     };
 /**
+ * Como terminou a correção.
+ */
+export type Verdict =
+  /**
+   * Compilou e nenhuma saída errou.
+   */
+  | 'solved'
+  /**
+   * O Verilog não compila: os erros estão em `diagnostics`.
+   */
+  | 'compile_error'
+  /**
+   * Simulou, e alguma saída diferiu da referência.
+   */
+  | 'mismatch'
+  /**
+   * A simulação terminou sem o resumo do testbench, ou parou com erro.
+   */
+  | 'incomplete'
+  /**
+   * A simulação passou do prazo: um laço sem fim, ou um laço
+   * combinacional que não estabiliza.
+   */
+  | 'timed_out'
+  /**
+   * A correção foi cancelada.
+   */
+  | 'cancelled';
+/**
  * O que a correção percebeu sobre a causa do erro.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Finding".
  */
 export type Finding =
+  /**
+   * O erro de compilação é no testbench: o nome do módulo ou o de uma
+   * porta mudou.
+   */
   | {
       kind: 'interface_changed';
     }
+  /**
+   * Todas as amostras erradas desta saída estão em X ou Z: ela não é
+   * atribuída, ou depende de algo que não é.
+   */
   | {
       /**
        * A saída.
@@ -557,9 +811,19 @@ export type Finding =
       output: string;
       kind: 'undriven_output';
     }
+  /**
+   * Só erra com o reset ativo: o reset não faz o que o enunciado pede
+   * (síncrono ou assíncrono, o valor depois dele).
+   */
   | {
       kind: 'reset_only';
     }
+  /**
+   * A síntese achou um latch: o sinal guarda o valor quando nenhum ramo
+   * do `always` o atribui. Num circuito combinacional, faltou um `else`,
+   * um `default` ou um valor antes do `if`. Pode aparecer com o exercício
+   * resolvido: a simulação passa, e o circuito não é o que parece.
+   */
   | {
       /**
        * O sinal (`modulo.sinal` quando é de um submódulo).
@@ -572,31 +836,32 @@ export type Finding =
       kind: 'latch_inferred';
     };
 /**
- * Como terminou a correção.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Verdict".
- */
-export type Verdict =
-  'solved' | 'compile_error' | 'mismatch' | 'incomplete' | 'timed_out' | 'cancelled';
-/**
  * Para onde [`Project::reorder_file`] leva um arquivo na lista dele. Em
  * JSON: `{"kind": "first"}`, `{"kind": "before", "path": "rtl/b.v"}`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ListPosition".
  */
 export type ListPosition =
+  /**
+   * O primeiro da lista.
+   */
   | {
       kind: 'first';
     }
+  /**
+   * O último.
+   */
   | {
       kind: 'last';
     }
+  /**
+   * Logo antes deste arquivo, da mesma lista.
+   */
   | {
       kind: 'before';
       path: string;
     }
+  /**
+   * Logo depois deste arquivo, da mesma lista.
+   */
   | {
       kind: 'after';
       path: string;
@@ -604,11 +869,13 @@ export type ListPosition =
 /**
  * O que o cliente pede. Os alvos são sempre explícitos: a CLI resolve o
  * processador da pasta atual antes de montar o pedido.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FlowRequest".
  */
 export type FlowRequest =
+  /**
+   * Compila os processadores pedidos (vazio: todos), mesmo que um falhe,
+   * para mostrar todos os erros. Registra no `.spf` o que gerou e grava
+   * relatório.
+   */
   | {
       /**
        * Os processadores; vazio é todos os do projeto.
@@ -616,6 +883,10 @@ export type FlowRequest =
       processors?: string[];
       flow: 'build';
     }
+  /**
+   * Verifica o Verilog que está no disco, sem compilar os processadores.
+   * Grava relatório.
+   */
   | {
       /**
        * Só os módulos deste arquivo como raiz.
@@ -632,6 +903,10 @@ export type FlowRequest =
       lint?: boolean;
       flow: 'check';
     }
+  /**
+   * A hierarquia do design e de cada testbench, elaborada pelo Icarus,
+   * do que está no disco. Não compila nem grava relatório.
+   */
   | {
       /**
        * Só este processador.
@@ -639,6 +914,11 @@ export type FlowRequest =
       processor?: string | null;
       flow: 'hierarchy';
     }
+  /**
+   * Compila os processadores que faltam (parando no primeiro que falhar)
+   * e simula o processador ou o projeto. Grava relatório; abre a onda se
+   * pedido.
+   */
   | {
       /**
        * Simula este processador com o testbench do YANC; `None`, a
@@ -654,7 +934,7 @@ export type FlowRequest =
        * Icarus ou Verilator. Na simulação rápida, só vale para um
        * testbench cocotb.
        */
-      simulator: 'icarus' | 'verilator' | 'ghdl';
+      simulator: Simulator;
       /**
        * A simulação rápida: sem onda, com o testbench Verilog no
        * Verilator.
@@ -671,6 +951,10 @@ export type FlowRequest =
       open_wave?: boolean;
       flow: 'simulate';
     }
+  /**
+   * Compila os processadores que faltam e sintetiza o processador ou o
+   * topo do projeto com o Yosys. Grava relatório.
+   */
   | {
       /**
        * Sintetiza só este processador; `None`, o topo do projeto.
@@ -691,6 +975,10 @@ export type FlowRequest =
       open_viewer?: boolean;
       flow: 'synthesize';
     }
+  /**
+   * Desenha outro módulo de um netlist que já existe, sem sintetizar de
+   * novo. Sem relatório.
+   */
   | {
       /**
        * O `hierarchy.json` da síntese.
@@ -706,9 +994,17 @@ export type FlowRequest =
       bus_widths?: boolean;
       flow: 'schematic';
     }
+  /**
+   * Compila os processadores e depois o projeto para a placa do
+   * `fpga.json`, pelo Quartus. Recurso experimental; sem relatório.
+   */
   | {
       flow: 'fpga_build';
     }
+  /**
+   * Grava na placa o `.sof` da última compilação. Recurso experimental;
+   * sem relatório.
+   */
   | {
       /**
        * O cabo; `None`, o primeiro que o Quartus lista.
@@ -716,6 +1012,12 @@ export type FlowRequest =
       cable?: string | null;
       flow: 'fpga_program';
     }
+  /**
+   * Corrige um exercício do `aurora learn` e grava se ele está resolvido;
+   * a correção vai em [`FlowOutcome::learn`]. Quem roda é o servidor do
+   * AURORA, que linka o aurora-learn: o [`run`] do core responde
+   * `unsupported`. Sem relatório.
+   */
   | {
       /**
        * A pasta de exercícios (ou uma pasta dentro dela).
@@ -734,25 +1036,44 @@ export type FlowRequest =
  * com `icarus` ou `verilator`, que valem para o Verilog, ele vai para o
  * GHDL, e o resultado diz `ghdl`. O GHDL com um testbench Verilog é o erro
  * [`AuroraError::SimulatorLanguage`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Simulator".
  */
-export type Simulator = 'icarus' | 'verilator' | 'ghdl';
+export type Simulator =
+  /**
+   * Icarus Verilog (`iverilog` + `vvp`): compila em segundos, simula
+   * devagar. O padrão.
+   */
+  | 'icarus'
+  /**
+   * Verilator: compila o modelo para C++ (dezenas de segundos na primeira
+   * vez; o `obj_dir` é reaproveitado depois), simula rápido.
+   */
+  | 'verilator'
+  /**
+   * GHDL: o simulador de VHDL. Analisa os arquivos VHDL, elabora o
+   * testbench e o roda, gravando a onda em GHW.
+   */
+  | 'ghdl';
 /**
  * Como um fluxo abre a onda que a simulação entregou.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WavePolicy".
  */
-export type WavePolicy = 'none' | 'window';
+export type WavePolicy =
+  /**
+   * Não abre: o cliente mostra a onda por conta própria (a aba do
+   * Studio). O caminho fica em [`SimulationResult::waveform`].
+   */
+  | 'none'
+  /**
+   * Abre no surfer-aurora, em janela, com o layout dos processadores
+   * SAPHO ([`open_wave`]).
+   */
+  | 'window';
 /**
  * Qual onda abrir.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveSource".
  */
 export type WaveSource =
+  /**
+   * Um arquivo VCD, FST ou GHW.
+   */
   | {
       /**
        * O arquivo.
@@ -760,6 +1081,11 @@ export type WaveSource =
       path: string;
       kind: 'file';
     }
+  /**
+   * A onda da simulação de um processador do projeto, ou, sem
+   * processador, a da simulação do projeto
+   * ([`waveform_path`](crate::waveform_path)).
+   */
   | {
       /**
        * O processador; `None`, o projeto.
@@ -769,20 +1095,30 @@ export type WaveSource =
     };
 /**
  * O que fazer com o layout dos processadores SAPHO ao abrir a onda.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LayoutPolicy".
  */
 export type LayoutPolicy =
+  /**
+   * O layout gerado (ou o salvo no projeto, se o usuário salvou).
+   */
   | {
       kind: 'generated';
     }
+  /**
+   * Nenhum: a onda crua.
+   */
   | {
       kind: 'none';
     }
+  /**
+   * Apaga o layout salvo no projeto e abre com o gerado.
+   */
   | {
       kind: 'reset';
     }
+  /**
+   * Um arquivo de estado ou de comandos do Surfer (o layout de um
+   * exercício do aurora-learn).
+   */
   | {
       /**
        * O arquivo (`.surf.ron` ou `.sucl`).
@@ -793,22 +1129,32 @@ export type LayoutPolicy =
 /**
  * Uma mudança na escolha de sinais da onda do testbench do projeto
  * ([`choose_signals`]).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveChoice".
  */
 export type WaveChoice =
+  /**
+   * Todos os sinais de novo: a escolha fica vazia e o arquivo sai.
+   */
   | {
       kind: 'all';
     }
+  /**
+   * Acrescenta sinais e escopos (caminhos como `tb.dut.q`).
+   */
   | {
       kind: 'add';
       paths: string[];
     }
+  /**
+   * Tira sinais e escopos.
+   */
   | {
       kind: 'remove';
       paths: string[];
     }
+  /**
+   * Troca a escolha inteira por estes sinais e escopos; vazia, como
+   * `All`.
+   */
   | {
       kind: 'set';
       paths: string[];
@@ -817,18 +1163,24 @@ export type WaveChoice =
  * Quais relatórios [`plan_cleanup`] escolhe para apagar. Em JSON:
  * `{"kind": "all"}`, `{"kind": "keep_latest", "value": 5}`,
  * `{"kind": "reports", "value": ["run-000042", "7"]}`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Cleanup".
  */
 export type Cleanup =
+  /**
+   * Todos.
+   */
   | {
       kind: 'all';
     }
+  /**
+   * Todos menos os `n` mais novos.
+   */
   | {
       kind: 'keep_latest';
       value: number;
     }
+  /**
+   * Estes, como o usuário escreveu (`run-000042` ou `42`).
+   */
   | {
       kind: 'reports';
       value: string[];
@@ -837,26 +1189,21 @@ export type Cleanup =
  * O valor de uma ligação no `fpga.json`: um sinal da placa (`"LEDR[7:0]"`,
  * `"!KEY[0]"`, `"0"`), ou uma lista deles para uma saída que vai a vários.
  * Só descreve o formato; o [`FpgaConfig`] guarda as ligações em [`Link`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LinkTargets".
  */
 export type LinkTargets = string | string[];
 /**
  * O id de um pedido JSON-RPC, como o cliente o mandou: número ou texto.
  * Só para o schema de `vboard.input`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RequestId".
  */
 export type RequestId = number | string;
 /**
  * Uma entrada para a placa virtual em execução.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BoardInput".
  */
 export type BoardInput =
+  /**
+   * O valor de chaves (bit 1 = chave para cima) ou dos botões apertados
+   * (bit 1 = apertado; a polaridade da placa é aplicada no pino).
+   */
   | {
       /**
        * O periférico (`SW`, `KEY`).
@@ -868,6 +1215,11 @@ export type BoardInput =
       value: number;
       kind: 'set';
     }
+  /**
+   * Uma tecla do teclado do computador, apertada ou solta, para o teclado
+   * PS/2. O código é o `KeyboardEvent.code` dos navegadores (`KeyA`,
+   * `Enter`, `ArrowUp`, `IntlRo`).
+   */
   | {
       /**
        * O periférico PS/2.
@@ -883,6 +1235,11 @@ export type BoardInput =
       pressed: boolean;
       kind: 'key';
     }
+  /**
+   * Texto: no teclado PS/2, cada caractere vira as teclas que o digitam
+   * num teclado americano (letras, números, espaço, Enter e a pontuação
+   * comum); na UART, os bytes em UTF-8.
+   */
   | {
       /**
        * O teclado PS/2 ou a UART.
@@ -894,6 +1251,9 @@ export type BoardInput =
       text: string;
       kind: 'text';
     }
+  /**
+   * Bytes crus: códigos de tecla do PS/2 ou bytes para o RX da UART.
+   */
   | {
       /**
        * O teclado PS/2 ou a UART.
@@ -905,12 +1265,21 @@ export type BoardInput =
       bytes: number[];
       kind: 'bytes';
     }
+  /**
+   * Para a simulação, com o estado atual na tela.
+   */
   | {
       kind: 'pause';
     }
+  /**
+   * Continua depois de [`BoardInput::Pause`] ou [`BoardInput::Step`].
+   */
   | {
       kind: 'resume';
     }
+  /**
+   * Roda esse número de flancos de relógio e para.
+   */
   | {
       /**
        * Quantos flancos (dois por ciclo de um relógio).
@@ -918,6 +1287,9 @@ export type BoardInput =
       edges: number;
       kind: 'step';
     }
+  /**
+   * Limita a velocidade: 1 é o tempo real, 0 é o mais rápido possível.
+   */
   | {
       /**
        * Segundos simulados por segundo de relógio; 0 sem limite.
@@ -927,17 +1299,23 @@ export type BoardInput =
     };
 /**
  * Uma versão de um arquivo, para `git.read_file`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Revision".
  */
 export type Revision =
+  /**
+   * O que está preparado (o índice).
+   */
   | {
       kind: 'index';
     }
+  /**
+   * O último commit do ramo atual.
+   */
   | {
       kind: 'head';
     }
+  /**
+   * Um commit, pelo identificador.
+   */
   | {
       kind: 'commit';
       oid: string;
@@ -945,9 +1323,6 @@ export type Revision =
 /**
  * O que volta de um pedido que deu certo. Serializa como o valor em si (o
  * `result` do JSON-RPC), sem etiqueta: cada método diz qual é o dele.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Response".
  */
 export type Response =
   | ServerInfo
@@ -956,13 +1331,13 @@ export type Response =
   | RemoveOutcome
   | TopOutcome
   | ProjectFile[]
-  | MovedPath1
+  | MovedPath
   | LayoutConversion
   | NameCheck
   | Processor
   | ProcessorRemoval
   | number[]
-  | NewProcessor1
+  | NewProcessor
   | string
   | WaveLayoutInfo
   | boolean[]
@@ -971,7 +1346,7 @@ export type Response =
   | BoardRun
   | FlowOutcome
   | WatchSummary
-  | WaveOpened1
+  | WaveOpened
   | WaveSignals
   | WaveChoiceOutcome
   | boolean
@@ -984,11 +1359,10 @@ export type Response =
   | FileMismatch[]
   | ExperimentalInfo
   | Board[]
-  | (FpgaConfig | null)
-  | FpgaConfig1
+  | FpgaConfig
+  | null
   | Prepared
   | BitstreamState
-  | null
   | UpdateReport
   | InstallReport
   | LearnCheckOutcome
@@ -1003,168 +1377,363 @@ export type Response =
   | CommitFiles
   | Branches
   | SyncResult
-  | (Account | null)
+  | Account
   | DeviceCode
-  | (
-      | {
-          /**
-           * O intervalo, em segundos (o GitHub o aumenta se a pergunta vier
-           * cedo demais).
-           */
-          interval: number;
-          state: 'pending';
-        }
-      | {
-          account: Account1;
-          state: 'done';
-        }
-      | {
-          state: 'expired';
-        }
-      | {
-          state: 'denied';
-        }
-    );
-/**
- * Direção de uma porta.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "PortDirection".
- */
-export type PortDirection = 'input' | 'output' | 'inout';
-/**
- * Como o bundle foi achado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Origin".
- */
-export type Origin = 'settings' | 'environment' | 'bundled' | 'installation' | 'path' | 'beside';
-/**
- * Como `aurora update` atualizou.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "UpdateMethod".
- */
-export type UpdateMethod = 'components' | 'installer';
-/**
- * Uma operação pela metade no repositório.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Operation".
- */
-export type Operation = 'merge' | 'rebase' | 'cherry_pick' | 'revert';
+  | LoginPoll;
 /**
  * O tipo de um [`ProjectIssue`]. Em JSON, `snake_case`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "IssueKind".
  */
 export type IssueKind =
+  /**
+   * Um absoluto de outra máquina que não existe aqui foi achado pela
+   * cauda dentro da raiz; o `.spf` sai consertado na próxima gravação.
+   */
   | 'rescued_path'
+  /**
+   * `topLevelFile` ou `testbenchFile` aponta para um arquivo que não está
+   * na lista do papel, e é ignorado.
+   */
   | 'selection_not_registered'
+  /**
+   * `topLevelFile` tem nome de testbench (`tb_x.v`, `x_tb.v`), que não
+   * pode ser topo, e é ignorado.
+   */
   | 'testbench_as_top'
+  /**
+   * Um processador do `.spf` com nome que o YANC não compila (`x-y`,
+   * `void`); o build dele recusa com `invalid_name`.
+   */
   | 'invalid_processor_name'
+  /**
+   * Um arquivo repetido numa lista, ou nas duas: conta uma vez, e a
+   * próxima gravação tira as entradas que sobram.
+   */
   | 'duplicate_file'
+  /**
+   * O projeto está dentro da pasta de outro (uma pasta acima tem `.spf`):
+   * os arquivos dele aparecem também no outro.
+   */
   | 'nested_project'
+  /**
+   * Um processador ainda tem a estrutura de pastas de antes do YANC 7.1
+   * (`Software/`, `Hardware/`, `Simulation/`): o build dele recusa com
+   * `legacy_layout` até a conversão ([`Project::convert_layout`]).
+   */
   | 'legacy_layout';
 /**
- * Por que a placa virtual terminou.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "EndReason".
+ * Direção de uma porta.
  */
-export type EndReason = 'stopped' | 'finished' | 'crashed';
+export type PortDirection =
+  /**
+   * `input`.
+   */
+  | 'input'
+  /**
+   * `output`.
+   */
+  | 'output'
+  /**
+   * `inout`.
+   */
+  | 'inout';
+/**
+ * Por que a placa virtual terminou.
+ */
+export type EndReason =
+  /**
+   * Quem roda pediu para parar (cancelamento).
+   */
+  | 'stopped'
+  /**
+   * O projeto chamou `$finish`.
+   */
+  | 'finished'
+  /**
+   * O processo terminou sem avisar: quebrou.
+   */
+  | 'crashed';
 /**
  * O formato do conteúdo de uma onda: FST no Icarus, VCD no Verilator, GHW
  * no GHDL. A extensão é a do formato, menos quando o testbench nomeia a onda
  * com uma expressão que a AURORA não resolve: aí o Icarus grava VCD no nome
  * que o testbench der.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveformFormat".
  */
-export type WaveformFormat = 'vcd' | 'fst' | 'ghw';
+export type WaveformFormat =
+  /**
+   * Value Change Dump, texto.
+   */
+  | 'vcd'
+  /**
+   * Fast Signal Trace, binário e comprimido.
+   */
+  | 'fst'
+  /**
+   * O formato do GHDL, com os tipos do VHDL (os estados de um tipo
+   * enumerado aparecem pelo nome).
+   */
+  | 'ghw';
 /**
  * Como um teste terminou. Em JSON: `"passed"`, `"failed"` ou `"skipped"`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "TestStatus".
  */
-export type TestStatus = 'passed' | 'failed' | 'skipped';
+export type TestStatus =
+  /**
+   * Passou.
+   */
+  | 'passed'
+  /**
+   * Falhou: um `assert` ou uma exceção.
+   */
+  | 'failed'
+  /**
+   * Não rodou.
+   */
+  | 'skipped';
 /**
  * O tipo de um escopo. Em JSON, `"module"`, `"generate"` ou `"block"`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ScopeKind".
  */
-export type ScopeKind = 'module' | 'generate' | 'block';
+export type ScopeKind =
+  /**
+   * Uma instância de módulo.
+   */
+  | 'module'
+  /**
+   * Um bloco `generate`.
+   */
+  | 'generate'
+  /**
+   * Um bloco `begin` ou `fork` com nome.
+   */
+  | 'block';
 /**
  * O tipo de um sinal. Em JSON, `"reg"`, `"wire"`, `"integer"` ou `"real"`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SignalKind".
  */
-export type SignalKind = 'reg' | 'wire' | 'integer' | 'real';
+export type SignalKind =
+  /**
+   * Uma variável (`reg`, `logic`, `bit`).
+   */
+  | 'reg'
+  /**
+   * Uma rede (`wire`).
+   */
+  | 'wire'
+  /**
+   * `integer`.
+   */
+  | 'integer'
+  /**
+   * `real`.
+   */
+  | 'real';
 /**
  * Quanto de uma parte um relatório tem.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Availability".
  */
-export type Availability = 'available' | 'partial' | 'unavailable';
+export type Availability =
+  /**
+   * Tudo.
+   */
+  | 'available'
+  /**
+   * Uma parte (uma simulação que não compilou não tem tempo de execução).
+   */
+  | 'partial'
+  /**
+   * Nada.
+   */
+  | 'unavailable';
 /**
  * Uma contagem do resumo do projeto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SynthesisMetric".
  */
 export type SynthesisMetric =
+  /**
+   * Módulos no projeto, contando o de topo.
+   */
   | 'modules'
+  /**
+   * Fios.
+   */
   | 'wires'
+  /**
+   * Bits de fio.
+   */
   | 'wire_bits'
+  /**
+   * Fios com nome do usuário.
+   */
   | 'public_wires'
+  /**
+   * Bits de fio com nome do usuário.
+   */
   | 'public_wire_bits'
+  /**
+   * Memórias.
+   */
   | 'memories'
+  /**
+   * Bits de memória.
+   */
   | 'memory_bits'
+  /**
+   * Processos que sobraram depois do `proc`.
+   */
   | 'processes'
+  /**
+   * Células, sem contar as instâncias de submódulo.
+   */
   | 'cells';
 /**
  * O que aconteceu com um número de um relatório para o outro.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Change".
  */
 export type Change =
-  'unchanged' | 'increased' | 'decreased' | 'added' | 'removed' | 'not_comparable';
+  /**
+   * Igual.
+   */
+  | 'unchanged'
+  /**
+   * Maior.
+   */
+  | 'increased'
+  /**
+   * Menor.
+   */
+  | 'decreased'
+  /**
+   * Só existe no atual (um tipo de célula novo).
+   */
+  | 'added'
+  /**
+   * Só existe na referência (um tipo de célula que sumiu).
+   */
+  | 'removed'
+  /**
+   * Falta de um dos lados.
+   */
+  | 'not_comparable';
+/**
+ * Como o bundle foi achado.
+ */
+export type Origin =
+  /**
+   * A pasta declarada numa preferência.
+   */
+  | 'settings'
+  /**
+   * A pasta declarada no ambiente (`AURORA_TOOLCHAIN`).
+   */
+  | 'environment'
+  /**
+   * O bundle em que o programa está instalado.
+   */
+  | 'bundled'
+  /**
+   * Uma pasta padrão do instalador.
+   */
+  | 'installation'
+  /**
+   * O `aurora` do `PATH`.
+   */
+  | 'path'
+  /**
+   * Ao lado do executável.
+   */
+  | 'beside';
 /**
  * O que `aurora update` fez.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "UpdateAction".
  */
-export type UpdateAction = 'checked' | 'up_to_date' | 'updated' | 'wizard_opened';
+export type UpdateAction =
+  /**
+   * `--check`: só comparou as versões.
+   */
+  | 'checked'
+  /**
+   * Não há AURORA mais nova publicado: nada mudou.
+   */
+  | 'up_to_date'
+  /**
+   * A instalação foi trocada (por componentes, ou pelo instalador no
+   * Linux e no macOS). O `aurora` em uso é o antigo: quem chamou termina e
+   * reinicia.
+   */
+  | 'updated'
+  /**
+   * O assistente de instalação do Windows foi aberto e termina depois que
+   * quem chamou sai.
+   */
+  | 'wizard_opened';
+/**
+ * Como `aurora update` atualizou.
+ */
+export type UpdateMethod =
+  /**
+   * Só os arquivos que mudaram, dos pedaços que a release publica.
+   */
+  | 'components'
+  /**
+   * O instalador inteiro da versão nova.
+   */
+  | 'installer';
 /**
  * O tipo de mudança de um arquivo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Change2".
  */
 export type Change2 =
+  /**
+   * Novo, já conhecido do git (preparado).
+   */
   | 'added'
+  /**
+   * Novo, que o git ainda não acompanha.
+   */
   | 'untracked'
+  /**
+   * Modificado.
+   */
   | 'modified'
+  /**
+   * Apagado.
+   */
   | 'deleted'
+  /**
+   * Renomeado.
+   */
   | 'renamed'
+  /**
+   * Copiado.
+   */
   | 'copied'
+  /**
+   * Mudou de tipo (arquivo virou link, por exemplo).
+   */
   | 'type_changed'
+  /**
+   * Com conflito de merge.
+   */
   | 'conflicted';
 /**
+ * Uma operação pela metade no repositório.
+ */
+export type Operation =
+  /**
+   * Um merge.
+   */
+  | 'merge'
+  /**
+   * Um rebase.
+   */
+  | 'rebase'
+  /**
+   * Um cherry-pick.
+   */
+  | 'cherry_pick'
+  /**
+   * Um revert.
+   */
+  | 'revert';
+/**
  * A resposta de [`login_poll`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LoginPoll".
  */
 export type LoginPoll =
+  /**
+   * Ainda não autorizou: pergunte de novo depois de `interval` segundos.
+   */
   | {
       /**
        * O intervalo, em segundos (o GitHub o aumenta se a pergunta vier
@@ -1173,42 +1742,46 @@ export type LoginPoll =
       interval: number;
       state: 'pending';
     }
+  /**
+   * Entrou.
+   */
   | {
-      account: Account1;
+      /**
+       * A conta.
+       */
+      account: Account;
       state: 'done';
     }
+  /**
+   * O código venceu antes da autorização.
+   */
   | {
       state: 'expired';
     }
+  /**
+   * A pessoa recusou no GitHub.
+   */
   | {
       state: 'denied';
     };
 /**
  * O que sai de uma operação enquanto ela roda, na ordem em que aconteceu.
  * Os nomes são os que a AURORA IDE manda à interface dele.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Notification".
  */
 export type Notification =
+  /**
+   * Uma fase começou.
+   */
   | {
       /**
        * Qual.
        */
-      phase:
-        | 'build'
-        | 'check'
-        | 'hierarchy'
-        | 'simulate'
-        | 'synthesize'
-        | 'schematic'
-        | 'rtl_viewer'
-        | 'wave'
-        | 'learn'
-        | 'fpga'
-        | 'program';
+      phase: Phase;
       type: 'phase';
     }
+  /**
+   * Eventos do core, na ordem em que aconteceram.
+   */
   | {
       /**
        * Os eventos (`step_started`, `output`, `step_finished`).
@@ -1216,69 +1789,71 @@ export type Notification =
       events: Event[];
       type: 'events';
     }
+  /**
+   * Linhas de saída que ficaram de fora ([`Throttle`]), no lugar onde
+   * estariam: antes da próxima linha que passou ou do fim do passo.
+   */
   | {
       /**
-       * Um passo de uma operação. Em JSON, em `snake_case` (`"pre_assemble"`).
+       * O passo que as escreveu.
        */
-      step:
-        | 'preprocess'
-        | 'compile'
-        | 'pre_assemble'
-        | 'assemble'
-        | 'check_syntax'
-        | 'lint'
-        | 'analyze'
-        | 'elaborate'
-        | 'verilate'
-        | 'simulate'
-        | 'synthesize'
-        | 'graph'
-        | 'render'
-        | 'fit'
-        | 'bitstream'
-        | 'timing'
-        | 'program';
+      step: Step;
       /**
        * A ferramenta.
        */
-      tool:
-        | 'cmmcomp'
-        | 'appcomp'
-        | 'asmcomp'
-        | 'cpppp'
-        | 'cppcomp'
-        | 'iverilog'
-        | 'vvp'
-        | 'verilator'
-        | 'ghdl'
-        | 'yosys'
-        | 'dot'
-        | 'surfer'
-        | 'openfpgaloader'
-        | 'quartus'
-        | 'perl';
+      tool: Tool;
       /**
        * Quantas.
        */
       lines: number;
       type: 'output_omitted';
     }
+  /**
+   * Um processador terminou de compilar.
+   */
   | {
-      result: BuildResult1;
+      /**
+       * O resultado.
+       */
+      result: BuildResult;
       type: 'build';
     }
+  /**
+   * A placa virtual subiu ([`crate::virtual_board::run`]): a placa, o topo
+   * e os periféricos.
+   */
   | {
-      layout: BoardLayout2;
+      /**
+       * A placa virtual.
+       */
+      layout: BoardLayout;
       type: 'vboard_ready';
     }
+  /**
+   * O estado da placa virtual: LEDs, segmentos e UART.
+   */
   | {
+      /**
+       * O estado.
+       */
       state: BoardState;
       type: 'vboard_state';
     }
+  /**
+   * Um quadro de vídeo novo da placa virtual.
+   */
   | {
+      /**
+       * O quadro, em PNG.
+       */
       frame: Frame;
       type: 'vboard_frame';
     }
+  /**
+   * As linhas que o projeto escreveu na placa virtual (`$display`), em
+   * lotes de no máximo 100, um por estado; as que passam disso são só
+   * contadas.
+   */
   | {
       /**
        * As linhas, na ordem.
@@ -1290,120 +1865,26 @@ export type Notification =
       omitted: number;
       type: 'vboard_output';
     }
+  /**
+   * Um evento do `flow.watch` ([`crate::watch`]): rodadas, fases,
+   * resultados.
+   */
   | {
       /**
        * O evento.
        */
-      event:
-        | {
-            /**
-             * Os arquivos, em ordem; um registrado no `.spf` entra mesmo que
-             * ainda não exista.
-             */
-            inputs: string[];
-            event: 'watching';
-          }
-        | {
-            /**
-             * Os arquivos, em ordem.
-             */
-            paths: string[];
-            event: 'changed';
-          }
-        | {
-            /**
-             * O número da rodada, a partir de 1.
-             */
-            run: number;
-            /**
-             * O que mudou desde a rodada anterior; vazio na primeira, que roda
-             * ao começar.
-             */
-            trigger: string[];
-            event: 'run_started';
-          }
-        | {
-            /**
-             * A rodada.
-             */
-            run: number;
-            /**
-             * A fase.
-             */
-            phase:
-              | 'build'
-              | 'check'
-              | 'hierarchy'
-              | 'simulate'
-              | 'synthesize'
-              | 'schematic'
-              | 'rtl_viewer'
-              | 'wave'
-              | 'learn'
-              | 'fpga'
-              | 'program';
-            event: 'phase';
-          }
-        | {
-            /**
-             * A rodada.
-             */
-            run: number;
-            result: BuildResult2;
-            event: 'built';
-          }
-        | {
-            /**
-             * A rodada.
-             */
-            run: number;
-            /**
-             * O nome da trava ocupada, como em `operation_in_progress` (o
-             * processador ou o projeto); na fila, o do projeto.
-             */
-            operation: string;
-            event: 'blocked';
-          }
-        | {
-            /**
-             * A rodada.
-             */
-            run: number;
-            outcome: FlowOutcome2;
-            event: 'run_finished';
-          }
-        | {
-            /**
-             * A rodada.
-             */
-            run: number;
-            event: 'run_cancelled';
-          }
-        | {
-            /**
-             * A rodada.
-             */
-            run: number;
-            error: ErrorInfo1;
-            event: 'run_error';
-          }
-        | {
-            /**
-             * Por que terminou sem ser pedido: o projeto sumiu. Vazio quando o
-             * [`Control`] cancelou.
-             */
-            error: ErrorInfo | null;
-            event: 'stopped';
-          };
+      event: WatchEvent;
       type: 'watch';
     }
+  /**
+   * Progresso de uma instalação ou atualização da AURORA (o evento do
+   * instalador, serializado por ele; o core não conhece o tipo).
+   */
   | {
       /**
        * O evento, em JSON.
        */
-      event: {
-        [k: string]: unknown | undefined;
-      };
+      event: unknown;
       /**
        * A linha do console para o evento, com os nomes dos componentes;
        * ausente no que é só barra de progresso.
@@ -1415,21 +1896,51 @@ export type Notification =
  * A fase de um fluxo que começou. Os nomes são os que o Studio mostra;
  * `Learn` é a correção de um exercício do aurora-learn, que o Studio nomeia
  * com o mesmo tipo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Phase".
  */
 export type Phase =
+  /**
+   * Compilando processadores (YANC).
+   */
   | 'build'
+  /**
+   * Verificando o Verilog.
+   */
   | 'check'
+  /**
+   * Elaborando a hierarquia.
+   */
   | 'hierarchy'
+  /**
+   * Simulando.
+   */
   | 'simulate'
+  /**
+   * Sintetizando.
+   */
   | 'synthesize'
+  /**
+   * Desenhando o esquemático.
+   */
   | 'schematic'
+  /**
+   * Gravando e abrindo o RTL viewer.
+   */
   | 'rtl_viewer'
+  /**
+   * Abrindo a onda.
+   */
   | 'wave'
+  /**
+   * Corrigindo um exercício do `aurora learn`.
+   */
   | 'learn'
+  /**
+   * Compilando para a placa (Quartus).
+   */
   | 'fpga'
+  /**
+   * Gravando na placa (Quartus Programmer).
+   */
   | 'program';
 /**
  * O que o watch diz enquanto roda, na ordem em que acontece. Em JSON, com o
@@ -1438,11 +1949,12 @@ export type Phase =
  * Toda rodada que começa ([`WatchEvent::RunStarted`]) termina com
  * [`WatchEvent::RunFinished`], [`WatchEvent::RunCancelled`] ou
  * [`WatchEvent::RunError`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WatchEvent".
  */
 export type WatchEvent =
+  /**
+   * Os arquivos vigiados: no começo, e de novo depois de uma rodada que
+   * mudou a lista (um arquivo registrado no `.spf`, um fonte criado).
+   */
   | {
       /**
        * Os arquivos, em ordem; um registrado no `.spf` entra mesmo que
@@ -1451,6 +1963,9 @@ export type WatchEvent =
       inputs: string[];
       event: 'watching';
     }
+  /**
+   * Arquivos vigiados que mudaram, foram criados ou foram apagados.
+   */
   | {
       /**
        * Os arquivos, em ordem.
@@ -1458,6 +1973,9 @@ export type WatchEvent =
       paths: string[];
       event: 'changed';
     }
+  /**
+   * Uma rodada começou.
+   */
   | {
       /**
        * O número da rodada, a partir de 1.
@@ -1470,6 +1988,10 @@ export type WatchEvent =
       trigger: string[];
       event: 'run_started';
     }
+  /**
+   * Uma fase da rodada começou ([`Progress::Phase`]). Vem uma vez por fase
+   * em cada rodada, mesmo quando o projeto ocupado a faz recomeçar.
+   */
   | {
       /**
        * A rodada.
@@ -1478,28 +2000,30 @@ export type WatchEvent =
       /**
        * A fase.
        */
-      phase:
-        | 'build'
-        | 'check'
-        | 'hierarchy'
-        | 'simulate'
-        | 'synthesize'
-        | 'schematic'
-        | 'rtl_viewer'
-        | 'wave'
-        | 'learn'
-        | 'fpga'
-        | 'program';
+      phase: Phase;
       event: 'phase';
     }
+  /**
+   * Um processador da rodada terminou de compilar ([`Progress::Built`]).
+   */
   | {
       /**
        * A rodada.
        */
       run: number;
-      result: BuildResult2;
+      /**
+       * O resultado.
+       */
+      result: BuildResult;
       event: 'built';
     }
+  /**
+   * O projeto está ocupado e a rodada espera: pela trava de outra
+   * operação da AURORA, deste ou de outro processo, tentando de novo a
+   * cada segundo; ou, na fila de um servidor ([`run_queued`]), por um
+   * pedido na frente dela, e roda quando ele acabar. Vem uma vez por
+   * rodada.
+   */
   | {
       /**
        * A rodada.
@@ -1512,14 +2036,25 @@ export type WatchEvent =
       operation: string;
       event: 'blocked';
     }
+  /**
+   * A rodada foi até o fim; `outcome.status` diz como (`succeeded`,
+   * `failed`, `timed_out`).
+   */
   | {
       /**
        * A rodada.
        */
       run: number;
-      outcome: FlowOutcome2;
+      /**
+       * O resultado do fluxo.
+       */
+      outcome: FlowOutcome;
       event: 'run_finished';
     }
+  /**
+   * A rodada foi cancelada: por uma gravação, e outra rodada vem logo, ou
+   * pelo fim do watch.
+   */
   | {
       /**
        * A rodada.
@@ -1527,14 +2062,28 @@ export type WatchEvent =
       run: number;
       event: 'run_cancelled';
     }
+  /**
+   * A AURORA não conseguiu rodar a rodada (um `.spf` inválido no meio da
+   * edição, um componente que falta); o watch volta a esperar, menos
+   * quando o projeto sumiu, e aí vem [`WatchEvent::Stopped`] com o mesmo
+   * erro.
+   */
   | {
       /**
        * A rodada.
        */
       run: number;
-      error: ErrorInfo1;
+      /**
+       * O erro.
+       */
+      error: ErrorInfo;
       event: 'run_error';
     }
+  /**
+   * O watch terminou. É sempre o último evento. Um erro antes de começar
+   * (um pedido que o watch não roda, um projeto que não abre) volta de
+   * [`run`] sem evento nenhum.
+   */
   | {
       /**
        * Por que terminou sem ser pedido: o projeto sumiu. Vazio quando o
@@ -1545,18 +2094,28 @@ export type WatchEvent =
     };
 /**
  * Como um pedido terminou, do ponto de vista de quem o atende.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ShutdownReason".
  */
-export type ShutdownReason = 'requested' | 'signal' | 'updated';
+export type ShutdownReason =
+  /**
+   * O cliente pediu (`shutdown`) ou fechou a entrada.
+   */
+  | 'requested'
+  /**
+   * O processo do servidor recebeu um sinal.
+   */
+  | 'signal'
+  /**
+   * A instalação foi atualizada e o binário do servidor é outro: o
+   * cliente o abre de novo.
+   */
+  | 'updated';
 /**
  * Uma ferramenta em `aurora tools`: onde está, ou por que não está.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ToolEntry".
  */
 export type ToolEntry =
+  /**
+   * Disponível.
+   */
   | {
       /**
        * O executável.
@@ -1568,17 +2127,24 @@ export type ToolEntry =
        */
       system: boolean;
     }
+  /**
+   * Indisponível.
+   */
   | {
-      error: ErrorInfo2;
+      /**
+       * Por quê.
+       */
+      error: ErrorInfo;
     };
 /**
  * O que um cliente pede. Em JSON, `{"method": "...", "params": {...}}`;
  * um método sem parâmetros vai sem `params`. Os caminhos são absolutos.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Request".
  */
 export type Request =
+  /**
+   * O primeiro pedido de uma sessão: quem é o cliente. Resposta:
+   * [`ServerInfo`].
+   */
   | {
       method: 'initialize';
       params: {
@@ -1588,9 +2154,16 @@ export type Request =
         client?: string | null;
       };
     }
+  /**
+   * Encerrar a sessão: os pedidos em andamento são cancelados.
+   */
   | {
       method: 'shutdown';
     }
+  /**
+   * Cria `<parent>/<name>/<name>.spf`. Resposta: o [`ProjectStatus`] do
+   * projeto novo.
+   */
   | {
       method: 'project.create';
       params: {
@@ -1604,6 +2177,9 @@ export type Request =
         name: string;
       };
     }
+  /**
+   * O retrato do projeto. Resposta: [`ProjectStatus`].
+   */
   | {
       method: 'project.status';
       params: {
@@ -1613,6 +2189,11 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Registra arquivos Verilog e VHDL, ou testbenches cocotb (criando os
+   * que não existem, pelos modelos). Resposta: um [`AddedFile`] por
+   * arquivo.
+   */
   | {
       method: 'project.add';
       params: {
@@ -1630,6 +2211,9 @@ export type Request =
         testbench?: boolean;
       };
     }
+  /**
+   * Tira arquivos do projeto, sem apagar. Resposta: [`RemoveOutcome`].
+   */
   | {
       method: 'project.remove';
       params: {
@@ -1643,6 +2227,10 @@ export type Request =
         files: string[];
       };
     }
+  /**
+   * Escolhe o topo por arquivo ou por nome de módulo; sem alvo, só
+   * consulta. Resposta: [`TopOutcome`].
+   */
   | {
       method: 'project.top';
       params: {
@@ -1656,6 +2244,10 @@ export type Request =
         target?: string | null;
       };
     }
+  /**
+   * Escolhe o testbench da simulação do projeto. Resposta:
+   * [`ProjectStatus`].
+   */
   | {
       method: 'project.testbench';
       params: {
@@ -1669,6 +2261,10 @@ export type Request =
         path: string;
       };
     }
+  /**
+   * Muda a posição de um arquivo na lista dele. Resposta: a lista, na
+   * ordem nova ([`ProjectFile`]).
+   */
   | {
       method: 'project.order';
       params: {
@@ -1683,23 +2279,14 @@ export type Request =
         /**
          * Para onde.
          */
-        position:
-          | {
-              kind: 'first';
-            }
-          | {
-              kind: 'last';
-            }
-          | {
-              kind: 'before';
-              path: string;
-            }
-          | {
-              kind: 'after';
-              path: string;
-            };
+        position: ListPosition;
       };
     }
+  /**
+   * Move ou renomeia um arquivo ou pasta do projeto, mantendo o `.spf` em
+   * dia; com `after`, só registra um movimento já feito. Resposta:
+   * [`MovedPath`].
+   */
   | {
       method: 'project.move';
       params: {
@@ -1728,6 +2315,10 @@ export type Request =
         overwrite?: boolean;
       };
     }
+  /**
+   * Converte um projeto da estrutura do YANC 6.x. Resposta:
+   * [`LayoutConversion`].
+   */
   | {
       method: 'project.convert';
       params: {
@@ -1737,6 +2328,9 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Um nome serve para um projeto novo? Resposta: [`NameCheck`].
+   */
   | {
       method: 'project.check_name';
       params: {
@@ -1746,6 +2340,9 @@ export type Request =
         name: string;
       };
     }
+  /**
+   * Um nome serve para um processador novo? Resposta: [`NameCheck`].
+   */
   | {
       method: 'processor.check_name';
       params: {
@@ -1755,6 +2352,9 @@ export type Request =
         name: string;
       };
     }
+  /**
+   * Cria um processador. Resposta: o [`Processor`].
+   */
   | {
       method: 'processor.add';
       params: {
@@ -1762,9 +2362,16 @@ export type Request =
          * O projeto.
          */
         project: string;
-        spec: NewProcessor2;
+        /**
+         * O processador; só `name` e `language` são obrigatórios.
+         */
+        spec: NewProcessor;
       };
     }
+  /**
+   * Muda os parâmetros de simulação de um processador. Resposta: o
+   * [`Processor`].
+   */
   | {
       method: 'processor.set';
       params: {
@@ -1776,9 +2383,15 @@ export type Request =
          * O processador.
          */
         name: string;
-        config: ProcessorConfig1;
+        /**
+         * O que muda (`None` mantém).
+         */
+        config: ProcessorConfig;
       };
     }
+  /**
+   * Tira um processador do projeto. Resposta: [`ProcessorRemoval`].
+   */
   | {
       method: 'processor.remove';
       params: {
@@ -1796,6 +2409,10 @@ export type Request =
         to_trash?: boolean;
       };
     }
+  /**
+   * Os valores de uma porta de saída da última simulação do processador.
+   * Resposta: os valores.
+   */
   | {
       method: 'processor.outputs';
       params: {
@@ -1813,9 +2430,18 @@ export type Request =
         port: number;
       };
     }
+  /**
+   * Os padrões de um processador novo (os da AURORA), para um formulário
+   * começar preenchido. Resposta: o [`NewProcessor`], com o nome vazio.
+   */
   | {
       method: 'processor.defaults';
     }
+  /**
+   * Roda um fluxo ([`FlowRequest`]). Enquanto roda, as notificações
+   * (`phase`, `events`, `output_omitted`, `build`); no fim, o
+   * [`FlowOutcome`].
+   */
   | {
       method: 'flow.run';
       params: {
@@ -1826,125 +2452,7 @@ export type Request =
         /**
          * O fluxo.
          */
-        request:
-          | {
-              /**
-               * Os processadores; vazio é todos os do projeto.
-               */
-              processors?: string[];
-              flow: 'build';
-            }
-          | {
-              /**
-               * Só os módulos deste arquivo como raiz.
-               */
-              file?: string | null;
-              /**
-               * Só este processador: o Verilog dele e o testbench que o YANC
-               * gerou, no lugar do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Acrescenta o `verilator --lint-only`.
-               */
-              lint?: boolean;
-              flow: 'check';
-            }
-          | {
-              /**
-               * Só este processador.
-               */
-              processor?: string | null;
-              flow: 'hierarchy';
-            }
-          | {
-              /**
-               * Simula este processador com o testbench do YANC; `None`, a
-               * simulação do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Troca o testbench da simulação do projeto antes de simular
-               * (grava o `.spf`).
-               */
-              testbench?: string | null;
-              /**
-               * Icarus ou Verilator. Na simulação rápida, só vale para um
-               * testbench cocotb.
-               */
-              simulator: 'icarus' | 'verilator' | 'ghdl';
-              /**
-               * A simulação rápida: sem onda, com o testbench Verilog no
-               * Verilator.
-               */
-              fast?: boolean;
-              /**
-               * Prazo do passo `simulate`, em segundos.
-               */
-              timeout_s?: number | null;
-              /**
-               * Abrir a onda se a simulação a entregar, conforme
-               * [`FlowOptions::wave`]. A simulação rápida não tem onda.
-               */
-              open_wave?: boolean;
-              flow: 'simulate';
-            }
-          | {
-              /**
-               * Sintetiza só este processador; `None`, o topo do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Desenha o esquemático (Yosys `show` e Graphviz) depois.
-               */
-              schematic?: boolean;
-              /**
-               * O módulo do esquemático; `None`, o topo da síntese.
-               */
-              module?: string | null;
-              /**
-               * Grava o HTML do RTL viewer ao lado do netlist e o abre conforme
-               * [`FlowOptions::viewer_opener`].
-               */
-              open_viewer?: boolean;
-              flow: 'synthesize';
-            }
-          | {
-              /**
-               * O `hierarchy.json` da síntese.
-               */
-              netlist: string;
-              /**
-               * O módulo.
-               */
-              module: string;
-              /**
-               * Escrever a largura dos barramentos nas arestas.
-               */
-              bus_widths?: boolean;
-              flow: 'schematic';
-            }
-          | {
-              flow: 'fpga_build';
-            }
-          | {
-              /**
-               * O cabo; `None`, o primeiro que o Quartus lista.
-               */
-              cable?: string | null;
-              flow: 'fpga_program';
-            }
-          | {
-              /**
-               * A pasta de exercícios (ou uma pasta dentro dela).
-               */
-              root: string;
-              /**
-               * O exercício.
-               */
-              exercise: string;
-              flow: 'learn';
-            };
+        request: FlowRequest;
         /**
          * As opções da interface; sem elas, o comando é o da CLI
          * equivalente, a onda abre em janela e o RTL viewer no navegador.
@@ -1963,6 +2471,16 @@ export type Request =
         step_output_limit?: number | null;
       };
     }
+  /**
+   * Roda um fluxo de novo a cada gravação dos arquivos que ele lê, até
+   * `$/cancel`: compilar, verificar ou simular, sem abrir a onda (o modo
+   * watch, `aurora_core::watch`). Roda numa thread própria, e cada rodada
+   * entra na fila do projeto como um `flow.run`, mas cede a vez: um pedido
+   * do mesmo projeto que chega com ela rodando passa na frente, e ela roda
+   * de novo depois dele. Enquanto roda, a notificação `watch`, com o
+   * evento em `event`, e `events` com o começo e o fim de cada passo (e as
+   * linhas, com `options.output`); no fim, o [`WatchSummary`].
+   */
   | {
       method: 'flow.watch';
       params: {
@@ -1973,125 +2491,7 @@ export type Request =
         /**
          * O fluxo: `build`, `check` ou `simulate`.
          */
-        request:
-          | {
-              /**
-               * Os processadores; vazio é todos os do projeto.
-               */
-              processors?: string[];
-              flow: 'build';
-            }
-          | {
-              /**
-               * Só os módulos deste arquivo como raiz.
-               */
-              file?: string | null;
-              /**
-               * Só este processador: o Verilog dele e o testbench que o YANC
-               * gerou, no lugar do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Acrescenta o `verilator --lint-only`.
-               */
-              lint?: boolean;
-              flow: 'check';
-            }
-          | {
-              /**
-               * Só este processador.
-               */
-              processor?: string | null;
-              flow: 'hierarchy';
-            }
-          | {
-              /**
-               * Simula este processador com o testbench do YANC; `None`, a
-               * simulação do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Troca o testbench da simulação do projeto antes de simular
-               * (grava o `.spf`).
-               */
-              testbench?: string | null;
-              /**
-               * Icarus ou Verilator. Na simulação rápida, só vale para um
-               * testbench cocotb.
-               */
-              simulator: 'icarus' | 'verilator' | 'ghdl';
-              /**
-               * A simulação rápida: sem onda, com o testbench Verilog no
-               * Verilator.
-               */
-              fast?: boolean;
-              /**
-               * Prazo do passo `simulate`, em segundos.
-               */
-              timeout_s?: number | null;
-              /**
-               * Abrir a onda se a simulação a entregar, conforme
-               * [`FlowOptions::wave`]. A simulação rápida não tem onda.
-               */
-              open_wave?: boolean;
-              flow: 'simulate';
-            }
-          | {
-              /**
-               * Sintetiza só este processador; `None`, o topo do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Desenha o esquemático (Yosys `show` e Graphviz) depois.
-               */
-              schematic?: boolean;
-              /**
-               * O módulo do esquemático; `None`, o topo da síntese.
-               */
-              module?: string | null;
-              /**
-               * Grava o HTML do RTL viewer ao lado do netlist e o abre conforme
-               * [`FlowOptions::viewer_opener`].
-               */
-              open_viewer?: boolean;
-              flow: 'synthesize';
-            }
-          | {
-              /**
-               * O `hierarchy.json` da síntese.
-               */
-              netlist: string;
-              /**
-               * O módulo.
-               */
-              module: string;
-              /**
-               * Escrever a largura dos barramentos nas arestas.
-               */
-              bus_widths?: boolean;
-              flow: 'schematic';
-            }
-          | {
-              flow: 'fpga_build';
-            }
-          | {
-              /**
-               * O cabo; `None`, o primeiro que o Quartus lista.
-               */
-              cable?: string | null;
-              flow: 'fpga_program';
-            }
-          | {
-              /**
-               * A pasta de exercícios (ou uma pasta dentro dela).
-               */
-              root: string;
-              /**
-               * O exercício.
-               */
-              exercise: string;
-              flow: 'learn';
-            };
+        request: FlowRequest;
         /**
          * As opções do watch; sem elas, as padrão, com o comando da CLI
          * equivalente (`aurora sim -p soma --fast --watch`).
@@ -2104,137 +2504,27 @@ export type Request =
         step_output_limit?: number | null;
       };
     }
+  /**
+   * O comando equivalente de um fluxo, como a CLI o escreveria e como ele
+   * vai para o histórico (`aurora-ide sim -p soma`), para uma interface
+   * mostrar antes de rodar. Resposta: o texto.
+   */
   | {
       method: 'flow.command';
       params: {
         /**
          * O fluxo.
          */
-        request:
-          | {
-              /**
-               * Os processadores; vazio é todos os do projeto.
-               */
-              processors?: string[];
-              flow: 'build';
-            }
-          | {
-              /**
-               * Só os módulos deste arquivo como raiz.
-               */
-              file?: string | null;
-              /**
-               * Só este processador: o Verilog dele e o testbench que o YANC
-               * gerou, no lugar do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Acrescenta o `verilator --lint-only`.
-               */
-              lint?: boolean;
-              flow: 'check';
-            }
-          | {
-              /**
-               * Só este processador.
-               */
-              processor?: string | null;
-              flow: 'hierarchy';
-            }
-          | {
-              /**
-               * Simula este processador com o testbench do YANC; `None`, a
-               * simulação do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Troca o testbench da simulação do projeto antes de simular
-               * (grava o `.spf`).
-               */
-              testbench?: string | null;
-              /**
-               * Icarus ou Verilator. Na simulação rápida, só vale para um
-               * testbench cocotb.
-               */
-              simulator: 'icarus' | 'verilator' | 'ghdl';
-              /**
-               * A simulação rápida: sem onda, com o testbench Verilog no
-               * Verilator.
-               */
-              fast?: boolean;
-              /**
-               * Prazo do passo `simulate`, em segundos.
-               */
-              timeout_s?: number | null;
-              /**
-               * Abrir a onda se a simulação a entregar, conforme
-               * [`FlowOptions::wave`]. A simulação rápida não tem onda.
-               */
-              open_wave?: boolean;
-              flow: 'simulate';
-            }
-          | {
-              /**
-               * Sintetiza só este processador; `None`, o topo do projeto.
-               */
-              processor?: string | null;
-              /**
-               * Desenha o esquemático (Yosys `show` e Graphviz) depois.
-               */
-              schematic?: boolean;
-              /**
-               * O módulo do esquemático; `None`, o topo da síntese.
-               */
-              module?: string | null;
-              /**
-               * Grava o HTML do RTL viewer ao lado do netlist e o abre conforme
-               * [`FlowOptions::viewer_opener`].
-               */
-              open_viewer?: boolean;
-              flow: 'synthesize';
-            }
-          | {
-              /**
-               * O `hierarchy.json` da síntese.
-               */
-              netlist: string;
-              /**
-               * O módulo.
-               */
-              module: string;
-              /**
-               * Escrever a largura dos barramentos nas arestas.
-               */
-              bus_widths?: boolean;
-              flow: 'schematic';
-            }
-          | {
-              flow: 'fpga_build';
-            }
-          | {
-              /**
-               * O cabo; `None`, o primeiro que o Quartus lista.
-               */
-              cable?: string | null;
-              flow: 'fpga_program';
-            }
-          | {
-              /**
-               * A pasta de exercícios (ou uma pasta dentro dela).
-               */
-              root: string;
-              /**
-               * O exercício.
-               */
-              exercise: string;
-              flow: 'learn';
-            };
+        request: FlowRequest;
         /**
          * O programa que começa o comando; sem ele, `aurora`.
          */
         program?: string | null;
       };
     }
+  /**
+   * Abre uma onda no surfer-aurora. Resposta: [`WaveOpened`].
+   */
   | {
       method: 'wave.open';
       params: {
@@ -2242,9 +2532,16 @@ export type Request =
          * O projeto, para uma onda do projeto; `None` para um arquivo.
          */
         project?: string | null;
-        request: WaveRequest1;
+        /**
+         * Qual onda e com que layout.
+         */
+        request: WaveRequest;
       };
     }
+  /**
+   * A árvore de sinais do testbench do projeto, com a escolha gravada.
+   * Resposta: [`WaveSignals`].
+   */
   | {
       method: 'wave.signals';
       params: {
@@ -2254,6 +2551,9 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Muda a escolha de sinais. Resposta: [`WaveChoiceOutcome`].
+   */
   | {
       method: 'wave.choose';
       params: {
@@ -2264,24 +2564,12 @@ export type Request =
         /**
          * A mudança.
          */
-        choice:
-          | {
-              kind: 'all';
-            }
-          | {
-              kind: 'add';
-              paths: string[];
-            }
-          | {
-              kind: 'remove';
-              paths: string[];
-            }
-          | {
-              kind: 'set';
-              paths: string[];
-            };
+        choice: WaveChoice;
       };
     }
+  /**
+   * Apaga o layout salvo de uma onda. Resposta: se havia.
+   */
   | {
       method: 'wave.reset_layout';
       params: {
@@ -2291,6 +2579,12 @@ export type Request =
         waveform: string;
       };
     }
+  /**
+   * O layout da AURORA para uma onda, para um visualizador próprio (a aba de
+   * onda do Studio): o gerado dos processadores SAPHO, o salvo no projeto
+   * da onda (que o gerado atualiza enquanto o usuário não salvar o dele)
+   * e o de um exercício do `aurora learn`. Resposta: [`WaveLayoutInfo`].
+   */
   | {
       method: 'wave.layout';
       params: {
@@ -2300,6 +2594,10 @@ export type Request =
         waveform: string;
       };
     }
+  /**
+   * Os módulos declarados num texto Verilog, sem os comentados, na ordem
+   * (o contorno de um editor). Resposta: os nomes.
+   */
   | {
       method: 'verilog.modules';
       params: {
@@ -2309,6 +2607,11 @@ export type Request =
         text: string;
       };
     }
+  /**
+   * Quais nomes de arquivo são de testbench pela regra da AURORA
+   * (`tb_<nome>.v`, `<nome>_tb.v`). Resposta: um sim ou não por nome, na
+   * ordem.
+   */
   | {
       method: 'verilog.testbench_names';
       params: {
@@ -2318,6 +2621,10 @@ export type Request =
         names: string[];
       };
     }
+  /**
+   * Os relatórios do projeto, do mais novo para o mais antigo. Resposta:
+   * [`RunSummary`].
+   */
   | {
       method: 'history.list';
       params: {
@@ -2331,6 +2638,9 @@ export type Request =
         limit?: number | null;
       };
     }
+  /**
+   * Um relatório (o mais novo sem `id`). Resposta: [`ReportView`].
+   */
   | {
       method: 'history.show';
       params: {
@@ -2344,6 +2654,9 @@ export type Request =
         id?: string | null;
       };
     }
+  /**
+   * Compara dois relatórios. Resposta: [`RunComparison`].
+   */
   | {
       method: 'history.compare';
       params: {
@@ -2361,6 +2674,10 @@ export type Request =
         against?: string | null;
       };
     }
+  /**
+   * Quais relatórios uma limpeza apagaria, sem apagar. Resposta: os
+   * identificadores.
+   */
   | {
       method: 'history.plan_cleanup';
       params: {
@@ -2371,20 +2688,12 @@ export type Request =
         /**
          * A regra.
          */
-        cleanup:
-          | {
-              kind: 'all';
-            }
-          | {
-              kind: 'keep_latest';
-              value: number;
-            }
-          | {
-              kind: 'reports';
-              value: string[];
-            };
+        cleanup: Cleanup;
       };
     }
+  /**
+   * Apaga exatamente estes relatórios. Resposta: [`CleanOutcome`].
+   */
   | {
       method: 'history.clean';
       params: {
@@ -2398,6 +2707,12 @@ export type Request =
         ids: string[];
       };
     }
+  /**
+   * Liga ou desliga a gravação de relatórios no projeto: a chave que os
+   * fluxos seguem quando o pedido não diz ([`FlowOptions::report`]), e
+   * que [`ProjectStatus::reports_enabled`] mostra. Os relatórios gravados
+   * ficam. Resposta: `true` se a chave mudou, `false` se já estava assim.
+   */
   | {
       method: 'history.set_recording';
       params: {
@@ -2411,15 +2726,30 @@ export type Request =
         enabled: boolean;
       };
     }
+  /**
+   * O bundle e as ferramentas. Resposta: [`ToolchainInfo`].
+   */
   | {
       method: 'toolchain.info';
     }
+  /**
+   * Confere o SHA-256 dos executáveis. Resposta: os que não conferem
+   * ([`FileMismatch`]; vazio, todos conferem).
+   */
   | {
       method: 'toolchain.verify';
     }
+  /**
+   * Os recursos experimentais e se estão ligados. Resposta:
+   * [`ExperimentalInfo`].
+   */
   | {
       method: 'experimental.list';
     }
+  /**
+   * Liga ou desliga um recurso experimental. Resposta:
+   * [`ExperimentalInfo`].
+   */
   | {
       method: 'experimental.set';
       params: {
@@ -2433,6 +2763,9 @@ export type Request =
         enabled: boolean;
       };
     }
+  /**
+   * As placas conhecidas, ou uma. Resposta: [`Board`].
+   */
   | {
       method: 'fpga.boards';
       params: {
@@ -2442,6 +2775,9 @@ export type Request =
         board?: string | null;
       };
     }
+  /**
+   * O `fpga.json` do projeto. Resposta: o [`FpgaConfig`], ou `null`.
+   */
   | {
       method: 'fpga.config';
       params: {
@@ -2451,6 +2787,9 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Grava o `fpga.json`. Resposta: nada.
+   */
   | {
       method: 'fpga.config_set';
       params: {
@@ -2458,9 +2797,19 @@ export type Request =
          * O projeto.
          */
         project: string;
-        config: FpgaConfig2;
+        /**
+         * A configuração.
+         */
+        config: FpgaConfig;
       };
     }
+  /**
+   * Muda uma ligação a partir da placa: um bit de um sinal (ou o sinal
+   * inteiro) passa a ir numa porta do topo, ou fica solto; o que estava ali
+   * sai, e as outras ligações continuam. Grava o `fpga.json`; sem ele,
+   * parte das portas ligadas pelo nome com a placa `board`. Resposta: o
+   * [`FpgaConfig`] gravado.
+   */
   | {
       method: 'fpga.connect';
       params: {
@@ -2472,9 +2821,16 @@ export type Request =
          * A placa, num projeto sem `fpga.json`.
          */
         board?: string | null;
-        change: Reconnect1;
+        /**
+         * A mudança.
+         */
+        change: Reconnect;
       };
     }
+  /**
+   * Confere o `fpga.json` contra a placa e o topo. Resposta:
+   * [`Prepared`].
+   */
   | {
       method: 'fpga.check';
       params: {
@@ -2484,6 +2840,10 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Os módulos do projeto que podem ir para a placa. Resposta: os
+   * nomes, na ordem dos arquivos.
+   */
   | {
       method: 'fpga.modules';
       params: {
@@ -2493,6 +2853,10 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * O arquivo de gravação da última compilação e se serve. Resposta:
+   * [`BitstreamState`].
+   */
   | {
       method: 'fpga.status';
       params: {
@@ -2502,9 +2866,16 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Os cabos de gravação ligados. Resposta: os nomes.
+   */
   | {
       method: 'fpga.cables';
     }
+  /**
+   * O módulo que vai para a placa e as portas dele, para montar as
+   * ligações antes de estarem certas. Resposta: o [`ModuleInterface`].
+   */
   | {
       method: 'fpga.top';
       params: {
@@ -2518,6 +2889,10 @@ export type Request =
         top?: string | null;
       };
     }
+  /**
+   * A placa virtual do projeto sem compilar: a placa, o topo e os
+   * periféricos, ligados ou não. Resposta: [`BoardLayout`].
+   */
   | {
       method: 'vboard.layout';
       params: {
@@ -2532,6 +2907,14 @@ export type Request =
         board?: string | null;
       };
     }
+  /**
+   * Compila a placa virtual e a roda até `$/cancel` (ou o `$finish` do
+   * projeto). Enquanto compila, `events`; rodando, `vboard_ready` com a
+   * placa, `vboard_state` cerca de 30 vezes por segundo, `vboard_frame`
+   * quando a imagem muda e `vboard_output` a cada linha do projeto. As
+   * entradas vão por `vboard.input` com o id deste pedido. Resposta:
+   * [`BoardRun`]; com o Verilog que não compila, sem `outcome`.
+   */
   | {
       method: 'vboard.run';
       params: {
@@ -2554,90 +2937,36 @@ export type Request =
         fps?: number | null;
       };
     }
+  /**
+   * Uma entrada para a placa virtual de um `vboard.run` que está rodando:
+   * chaves, botões, teclas, texto, pausa, velocidade. Resposta: nada; um
+   * periférico que a placa não tem é erro.
+   */
   | {
       method: 'vboard.input';
       params: {
         /**
          * O id do pedido `vboard.run`, como o cliente o mandou.
          */
-        run: number | string;
+        run: RequestId;
         /**
          * A entrada.
          */
-        input:
-          | {
-              /**
-               * O periférico (`SW`, `KEY`).
-               */
-              device: string;
-              /**
-               * Os bits, do bit 0 em diante.
-               */
-              value: number;
-              kind: 'set';
-            }
-          | {
-              /**
-               * O periférico PS/2.
-               */
-              device: string;
-              /**
-               * O código da tecla.
-               */
-              code: string;
-              /**
-               * Apertada (`true`) ou solta (`false`).
-               */
-              pressed: boolean;
-              kind: 'key';
-            }
-          | {
-              /**
-               * O teclado PS/2 ou a UART.
-               */
-              device: string;
-              /**
-               * O texto.
-               */
-              text: string;
-              kind: 'text';
-            }
-          | {
-              /**
-               * O teclado PS/2 ou a UART.
-               */
-              device: string;
-              /**
-               * Os bytes.
-               */
-              bytes: number[];
-              kind: 'bytes';
-            }
-          | {
-              kind: 'pause';
-            }
-          | {
-              kind: 'resume';
-            }
-          | {
-              /**
-               * Quantos flancos (dois por ciclo de um relógio).
-               */
-              edges: number;
-              kind: 'step';
-            }
-          | {
-              /**
-               * Segundos simulados por segundo de relógio; 0 sem limite.
-               */
-              limit: number;
-              kind: 'speed';
-            };
+        input: BoardInput;
       };
     }
+  /**
+   * As versões: esta AURORA, a última release, o bundle, cada componente.
+   * Resposta: o relatório do instalador.
+   */
   | {
       method: 'update.check';
     }
+  /**
+   * Atualiza a instalação. Enquanto roda, `install`; no fim, o
+   * relatório do instalador. Com `updated`, o servidor encerra em
+   * seguida: o binário dele foi trocado.
+   */
   | {
       method: 'update.apply';
       params: {
@@ -2657,6 +2986,11 @@ export type Request =
         reopen_ide?: boolean;
       };
     }
+  /**
+   * Instala componentes do bundle. Enquanto roda, `install`; no fim, o
+   * relatório do instalador. Um nome que não é do bundle é recusado
+   * antes de qualquer download.
+   */
   | {
       method: 'install.add';
       params: {
@@ -2666,6 +3000,10 @@ export type Request =
         components: string[];
       };
     }
+  /**
+   * Corrige um exercício do `aurora learn` (ou todos). Resposta: o
+   * relatório da correção do aurora-learn.
+   */
   | {
       method: 'learn.check';
       params: {
@@ -2683,9 +3021,18 @@ export type Request =
         all?: boolean;
       };
     }
+  /**
+   * De onde vêm as trilhas do `aurora learn` e quais há. Resposta: `{dir,
+   * tracks}`.
+   */
   | {
       method: 'learn.tracks';
     }
+  /**
+   * Abre a pasta de exercícios que contém `root` e a põe em dia com a
+   * trilha. Resposta: o retrato da pasta (o `WorkspaceSnapshot` do
+   * aurora-learn).
+   */
   | {
       method: 'learn.status';
       params: {
@@ -2699,6 +3046,10 @@ export type Request =
         lang?: string | null;
       };
     }
+  /**
+   * Cria a pasta de exercícios (`aurora learn init`). Resposta: o retrato
+   * da pasta.
+   */
   | {
       method: 'learn.init';
       params: {
@@ -2716,6 +3067,9 @@ export type Request =
         lang?: string | null;
       };
     }
+  /**
+   * Torna atual um exercício. Resposta: o retrato da pasta.
+   */
   | {
       method: 'learn.set_current';
       params: {
@@ -2733,6 +3087,10 @@ export type Request =
         lang?: string | null;
       };
     }
+  /**
+   * Volta o arquivo de um exercício ao começo (`aurora learn reset`).
+   * Resposta: nada.
+   */
   | {
       method: 'learn.reset';
       params: {
@@ -2746,6 +3104,11 @@ export type Request =
         name: string;
       };
     }
+  /**
+   * O git da máquina e o repositório que contém o projeto: ramo,
+   * arquivos mudados, identidade e remotos. Fora de repositório,
+   * `repository` vem `null`. Resposta: [`GitStatus`].
+   */
   | {
       method: 'git.status';
       params: {
@@ -2755,6 +3118,10 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * O diff unificado do que mudou desde o último commit, num arquivo ou
+   * em todos. Resposta: o texto.
+   */
   | {
       method: 'git.diff';
       params: {
@@ -2769,6 +3136,10 @@ export type Request =
         path?: string | null;
       };
     }
+  /**
+   * O conteúdo de um arquivo no índice, no último commit ou num commit,
+   * para comparar com o do disco. Resposta: [`FileVersion`].
+   */
   | {
       method: 'git.read_file';
       params: {
@@ -2779,23 +3150,17 @@ export type Request =
         /**
          * A versão.
          */
-        revision:
-          | {
-              kind: 'index';
-            }
-          | {
-              kind: 'head';
-            }
-          | {
-              kind: 'commit';
-              oid: string;
-            };
+        revision: Revision;
         /**
          * O arquivo, relativo ao topo do repositório, com `/`.
          */
         path: string;
       };
     }
+  /**
+   * Faz o commit dos arquivos escolhidos, no estado em que estão no
+   * disco. Resposta: [`CommitResult`].
+   */
   | {
       method: 'git.commit';
       params: {
@@ -2821,6 +3186,11 @@ export type Request =
         amend?: boolean;
       };
     }
+  /**
+   * Descarta as mudanças de arquivos: voltam ao último commit, e os novos
+   * saem; a versão descartada vai para a lixeira do sistema. Resposta:
+   * [`DiscardResult`].
+   */
   | {
       method: 'git.discard';
       params: {
@@ -2834,6 +3204,10 @@ export type Request =
         paths: string[];
       };
     }
+  /**
+   * Cria um repositório na pasta do projeto, com um `.gitignore` para o
+   * que a AURORA gera. Resposta: [`InitResult`].
+   */
   | {
       method: 'git.init';
       params: {
@@ -2843,6 +3217,9 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Uma página do histórico do ramo atual. Resposta: [`GitLog`].
+   */
   | {
       method: 'git.log';
       params: {
@@ -2860,6 +3237,9 @@ export type Request =
         limit?: number | null;
       };
     }
+  /**
+   * Os arquivos que um commit mudou. Resposta: [`CommitFiles`].
+   */
   | {
       method: 'git.commit_files';
       params: {
@@ -2873,6 +3253,9 @@ export type Request =
         oid: string;
       };
     }
+  /**
+   * Os ramos locais e remotos. Resposta: [`Branches`].
+   */
   | {
       method: 'git.branches';
       params: {
@@ -2882,6 +3265,9 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Troca de ramo, ou cria um. Resposta: o ramo atual depois da troca.
+   */
   | {
       method: 'git.switch';
       params: {
@@ -2899,6 +3285,10 @@ export type Request =
         create?: boolean;
       };
     }
+  /**
+   * Traz do remoto os ramos e commits novos, sem mexer nos arquivos.
+   * Resposta: [`SyncResult`].
+   */
   | {
       method: 'git.fetch';
       params: {
@@ -2908,6 +3298,10 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Traz os commits do ramo remoto, só em avanço direto. Resposta:
+   * [`SyncResult`].
+   */
   | {
       method: 'git.pull';
       params: {
@@ -2917,6 +3311,10 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Envia o ramo atual; sem ramo remoto, publica. Resposta:
+   * [`SyncResult`].
+   */
   | {
       method: 'git.push';
       params: {
@@ -2926,6 +3324,9 @@ export type Request =
         project: string;
       };
     }
+  /**
+   * Grava o nome e o e-mail dos commits. Resposta: nada.
+   */
   | {
       method: 'git.set_identity';
       params: {
@@ -2948,6 +3349,10 @@ export type Request =
         global?: boolean;
       };
     }
+  /**
+   * Dá um endereço a um remoto: cria o remoto ou troca o endereço de um
+   * que já existe. Resposta: nada.
+   */
   | {
       method: 'git.set_remote';
       params: {
@@ -2965,6 +3370,9 @@ export type Request =
         url: string;
       };
     }
+  /**
+   * Tira um remoto. Resposta: nada.
+   */
   | {
       method: 'git.remove_remote';
       params: {
@@ -2978,12 +3386,24 @@ export type Request =
         name: string;
       };
     }
+  /**
+   * A conta do GitHub que o git desta máquina conhece. Resposta:
+   * [`Account`], ou `null`.
+   */
   | {
       method: 'github.account';
     }
+  /**
+   * Começa o login no GitHub: o código que a pessoa digita em
+   * github.com/login/device. Resposta: [`DeviceCode`].
+   */
   | {
       method: 'github.login_start';
     }
+  /**
+   * Pergunta se a pessoa já autorizou o login; com a autorização, guarda o
+   * token no gerenciador de credenciais do git. Resposta: [`LoginPoll`].
+   */
   | {
       method: 'github.login_poll';
       params: {
@@ -2993,6 +3413,10 @@ export type Request =
         device_code: string;
       };
     }
+  /**
+   * Sai do GitHub: tira o token do gerenciador de credenciais do git.
+   * Resposta: se havia um.
+   */
   | {
       method: 'github.logout';
     };
@@ -3001,17 +3425,14 @@ export type Request =
  * ferramentas de uma rodada ou, na última linha, o resultado (o resumo do
  * watch, ou o erro que o parou). Os dois tipos de evento têm o tipo em
  * `event`, sem nome repetido entre eles.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WatchLine".
  */
 export type WatchLine = WatchEvent | Event | ResultLine;
 
+export interface AuroraSchemas {
+  [k: string]: never | undefined;
+}
 /**
  * O que [`Project::add_hdl`] fez com um arquivo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "AddedFile".
  */
 export interface AddedFile {
   /**
@@ -3021,7 +3442,7 @@ export interface AddedFile {
   /**
    * Em qual lista ficou.
    */
-  role: 'synthesizable' | 'testbench';
+  role: FileRole;
   /**
    * A linguagem, pela extensão.
    */
@@ -3050,9 +3471,6 @@ export interface AddedFile {
  *   "artifacts": [ { "kind": "verilog", "path": "/p/soma/soma/soma.v",
  *                    "required": true, "fresh": true } ] }
  * ```
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BuildResult".
  */
 export interface BuildResult {
   /**
@@ -3062,11 +3480,11 @@ export interface BuildResult {
   /**
    * A linguagem do fonte, que decidiu o pipeline.
    */
-  language: 'cmm' | 'cpp';
+  language: Language;
   /**
    * Como o build terminou.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * O passo que falhou ou quebrou, quando for o caso.
    */
@@ -3105,78 +3523,25 @@ export interface BuildResult {
  * O que aconteceu num passo: o comando exato, como terminou e tudo o que
  * escreveu. É o registro de auditoria da operação; os `diagnostics` do
  * resultado são a versão interpretada de `stdout` e `stderr`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "StepReport".
  */
 export interface StepReport {
   /**
-   * Um passo de uma operação. Em JSON, em `snake_case` (`"pre_assemble"`).
+   * Qual passo.
    */
-  step:
-    | 'preprocess'
-    | 'compile'
-    | 'pre_assemble'
-    | 'assemble'
-    | 'check_syntax'
-    | 'lint'
-    | 'analyze'
-    | 'elaborate'
-    | 'verilate'
-    | 'simulate'
-    | 'synthesize'
-    | 'graph'
-    | 'render'
-    | 'fit'
-    | 'bitstream'
-    | 'timing'
-    | 'program';
+  step: Step;
   /**
    * A ferramenta executada. Para o executável que o Verilator gera, é
    * [`Tool::Verilator`].
    */
-  tool:
-    | 'cmmcomp'
-    | 'appcomp'
-    | 'asmcomp'
-    | 'cpppp'
-    | 'cppcomp'
-    | 'iverilog'
-    | 'vvp'
-    | 'verilator'
-    | 'ghdl'
-    | 'yosys'
-    | 'dot'
-    | 'surfer'
-    | 'openfpgaloader'
-    | 'quartus'
-    | 'perl';
+  tool: Tool;
+  /**
+   * O que foi executado, com CWD e ambiente.
+   */
   command: Invocation;
   /**
    * Como o processo terminou.
    */
-  termination:
-    | {
-        kind: 'exited';
-        value: number;
-      }
-    | {
-        kind: 'signaled';
-        value: number;
-      }
-    | {
-        kind: 'exception';
-        value: number;
-      }
-    | {
-        kind: 'cancelled';
-      }
-    | {
-        kind: 'timed_out';
-      }
-    | {
-        kind: 'unknown';
-      };
+  termination: Termination;
   /**
    * Tudo que o processo escreveu no stdout, decodificado como UTF-8 (bytes
    * inválidos viram `U+FFFD`). Numa simulação, inclui o `$display` do
@@ -3193,7 +3558,22 @@ export interface StepReport {
   duration_ms: number;
 }
 /**
- * O que foi executado, com CWD e ambiente.
+ * Uma execução de programa, totalmente especificada: o registro exato do
+ * que a AURORA rodou, presente em todo [`StepReport`](crate::StepReport).
+ *
+ * Só o Core monta invocações; para os clientes o tipo é somente leitura.
+ * Reproduzir um passo à mão é rodar `program` com `args`, dentro de `cwd`,
+ * com um ambiente vazio mais `env` e as variáveis de `inherit`.
+ *
+ * Em JSON:
+ *
+ * ```json
+ * { "program": "/opt/yanc/bin/cmmcomp",
+ *   "args": ["-i", "soma.cmm", "-n", "soma", "-p", "/p/soma", "..."],
+ *   "cwd": "/p/soma",
+ *   "env": [],
+ *   "inherit": [] }
+ * ```
  */
 export interface Invocation {
   /**
@@ -3215,7 +3595,7 @@ export interface Invocation {
   /**
    * Variáveis definidas pela AURORA, somadas às de `INHERITED_ENV`.
    */
-  env: [unknown, unknown][];
+  env: [string, string][];
   /**
    * Nomes de variáveis copiadas do ambiente da AURORA, quando existirem.
    * Só os nomes aparecem no relatório.
@@ -3241,34 +3621,16 @@ export interface Invocation {
  *
  * No fluxo C, o `cppcomp` cita o arquivo e a linha do fonte, ou do
  * cabeçalho incluído onde está o erro.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Diagnostic".
  */
 export interface Diagnostic {
   /**
    * A ferramenta que escreveu a mensagem.
    */
-  tool:
-    | 'cmmcomp'
-    | 'appcomp'
-    | 'asmcomp'
-    | 'cpppp'
-    | 'cppcomp'
-    | 'iverilog'
-    | 'vvp'
-    | 'verilator'
-    | 'ghdl'
-    | 'yosys'
-    | 'dot'
-    | 'surfer'
-    | 'openfpgaloader'
-    | 'quartus'
-    | 'perl';
+  tool: Tool;
   /**
    * A gravidade.
    */
-  severity: 'error' | 'warning' | 'info' | 'unknown';
+  severity: Severity;
   /**
    * A mensagem, sem o prefixo de gravidade e de localização. Vem no idioma
    * da ferramenta (inglês: a AURORA sempre pede inglês ao YANC).
@@ -3300,39 +3662,12 @@ export interface Diagnostic {
  * operação. Um `.v` que sobrou de um build anterior aparece com
  * `fresh = false`, e não como sucesso. Artefatos obrigatórios aparecem
  * sempre; intermediários, só se existirem.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Artifact".
  */
 export interface Artifact {
   /**
    * O papel do arquivo.
    */
-  kind:
-    | 'assembly'
-    | 'verilog'
-    | 'data_memory'
-    | 'instruction_memory'
-    | 'testbench'
-    | 'preprocessed_source'
-    | 'program_counter_map'
-    | 'source_translation'
-    | 'opcode_translation'
-    | 'compiler_log'
-    | 'pre_assembler_log'
-    | 'icarus_image'
-    | 'verilated_model'
-    | 'waveform'
-    | 'simulation_output'
-    | 'netlist'
-    | 'schematic_graph'
-    | 'schematic'
-    | 'synthesis_statistics'
-    | 'board_top'
-    | 'quartus_project'
-    | 'sram_object'
-    | 'raw_binary'
-    | 'serial_vector_format';
+  kind: ArtifactKind;
   /**
    * Caminho absoluto.
    */
@@ -3350,59 +3685,8 @@ export interface Artifact {
   fresh: boolean;
 }
 /**
- * Uma execução de programa, totalmente especificada: o registro exato do
- * que a AURORA rodou, presente em todo [`StepReport`](crate::StepReport).
- *
- * Só o Core monta invocações; para os clientes o tipo é somente leitura.
- * Reproduzir um passo à mão é rodar `program` com `args`, dentro de `cwd`,
- * com um ambiente vazio mais `env` e as variáveis de `inherit`.
- *
- * Em JSON:
- *
- * ```json
- * { "program": "/opt/yanc/bin/cmmcomp",
- *   "args": ["-i", "soma.cmm", "-n", "soma", "-p", "/p/soma", "..."],
- *   "cwd": "/p/soma",
- *   "env": [],
- *   "inherit": [] }
- * ```
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Invocation".
- */
-export interface Invocation1 {
-  /**
-   * Caminho absoluto do executável. Nunca é procurado no `PATH`.
-   */
-  program: string;
-  /**
-   * Argumentos, na ordem. Caminhos já estão no formato que a ferramenta
-   * aceita: o nativo do sistema, menos os do `iverilog` no Windows, que
-   * vão com `/`.
-   */
-  args: string[];
-  /**
-   * Diretório de trabalho. Faz parte do contrato de várias ferramentas (o
-   * testbench do YANC lê e grava os arquivos dele relativo a ele, e grava
-   * a onda nele), por isso nunca é herdado.
-   */
-  cwd: string;
-  /**
-   * Variáveis definidas pela AURORA, somadas às de `INHERITED_ENV`.
-   */
-  env: [unknown, unknown][];
-  /**
-   * Nomes de variáveis copiadas do ambiente da AURORA, quando existirem.
-   * Só os nomes aparecem no relatório.
-   */
-  inherit: string[];
-}
-/**
  * O resultado de [`check`]. Não há artefatos: a verificação só diz se o
  * Verilog elabora, e o que os compiladores acharam.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CheckResult".
  */
 export interface CheckResult {
   /**
@@ -3413,7 +3697,7 @@ export interface CheckResult {
   /**
    * `Succeeded` se tudo elabora sem erro.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * O primeiro passo que falhou.
    */
@@ -3434,9 +3718,6 @@ export interface CheckResult {
 }
 /**
  * Um arquivo ou pasta que a conversão moveu.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ConvertedPath".
  */
 export interface ConvertedPath {
   /**
@@ -3458,9 +3739,6 @@ export interface ConvertedPath {
 }
 /**
  * Um arquivo ou pasta que a conversão deixou onde estava.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SkippedPath".
  */
 export interface SkippedPath {
   /**
@@ -3482,9 +3760,6 @@ export interface SkippedPath {
 }
 /**
  * Um fonte que perdeu a linha do nome.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RemovedNameLine".
  */
 export interface RemovedNameLine {
   /**
@@ -3525,9 +3800,6 @@ export interface RemovedNameLine {
  * assert_eq!(info.code, "processor_exists");
  * assert_eq!(info.data.unwrap()["name"], "soma");
  * ```
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ErrorInfo".
  */
 export interface ErrorInfo {
   /**
@@ -3550,51 +3822,16 @@ export interface ErrorInfo {
    * ([`AuroraError::data`]): `available`, `files`, `name`, `value`,
    * `reason`, `path`, `component`. Omitido no JSON quando não há.
    */
-  data?: {
-    [k: string]: unknown | undefined;
-  };
-}
-/**
- * O que vai ser executado.
- */
-export interface Invocation2 {
-  /**
-   * Caminho absoluto do executável. Nunca é procurado no `PATH`.
-   */
-  program: string;
-  /**
-   * Argumentos, na ordem. Caminhos já estão no formato que a ferramenta
-   * aceita: o nativo do sistema, menos os do `iverilog` no Windows, que
-   * vão com `/`.
-   */
-  args: string[];
-  /**
-   * Diretório de trabalho. Faz parte do contrato de várias ferramentas (o
-   * testbench do YANC lê e grava os arquivos dele relativo a ele, e grava
-   * a onda nele), por isso nunca é herdado.
-   */
-  cwd: string;
-  /**
-   * Variáveis definidas pela AURORA, somadas às de `INHERITED_ENV`.
-   */
-  env: [unknown, unknown][];
-  /**
-   * Nomes de variáveis copiadas do ambiente da AURORA, quando existirem.
-   * Só os nomes aparecem no relatório.
-   */
-  inherit: string[];
+  data?: unknown;
 }
 /**
  * A última linha do `--events`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ResultLine".
  */
 export interface ResultLine {
   /**
    * Sempre `"result"`.
    */
-  event: 'result';
+  event: ResultTag;
   /**
    * O mesmo objeto que o comando escreve com `--json` (veja o schema do
    * comando).
@@ -3605,15 +3842,12 @@ export interface ResultLine {
 }
 /**
  * Um recurso e se está ligado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FeatureState".
  */
 export interface FeatureState {
   /**
    * O recurso.
    */
-  feature: 'fpga' | 'assistant' | 'git';
+  feature: Feature;
   /**
    * Ligado.
    */
@@ -3625,9 +3859,6 @@ export interface FeatureState {
 }
 /**
  * Uma placa.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Board".
  */
 export interface Board {
   /**
@@ -3642,7 +3873,13 @@ export interface Board {
    * De onde vieram os pinos: o manual, a versão e as tabelas.
    */
   source: string;
+  /**
+   * O FPGA.
+   */
   device: Device;
+  /**
+   * A gravação pela USB da placa.
+   */
   jtag: Jtag;
   /**
    * Os sinais da placa ligados ao FPGA.
@@ -3656,7 +3893,7 @@ export interface Board {
   peripherals?: Peripheral[];
 }
 /**
- * O FPGA.
+ * O FPGA de uma placa.
  */
 export interface Device {
   /**
@@ -3669,13 +3906,13 @@ export interface Device {
   part: string;
 }
 /**
- * A gravação pela USB da placa.
+ * Como gravar a placa pela USB dela.
  */
 export interface Jtag {
   /**
    * O cabo.
    */
-  cable: 'usb-blaster' | 'usb-blasterII';
+  cable: Cable;
   /**
    * A posição do FPGA na cadeia JTAG, a partir de 1. Na DE10-Nano o FPGA
    * vem depois do processador ARM (HPS).
@@ -3689,9 +3926,6 @@ export interface Jtag {
 /**
  * Um sinal da placa: um fio (`CLOCK_50`) ou um barramento (`SW`), com um
  * pino por bit.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BoardSignal".
  */
 export interface BoardSignal {
   /**
@@ -3701,7 +3935,7 @@ export interface BoardSignal {
   /**
    * A direção.
    */
-  direction: 'input' | 'output';
+  direction: SignalDirection;
   /**
    * Os pinos, do bit 0 em diante (`PIN_Y2`).
    */
@@ -3711,7 +3945,7 @@ export interface BoardSignal {
    * inteiro ou um por bit, quando os bits ficam em bancos de tensões
    * diferentes.
    */
-  io_standard: string | string[];
+  io_standard: IoStandard;
   /**
    * Ativo em nível baixo: o botão apertado lê 0, o segmento acende em 0.
    * Num sinal de saída, os bits que nada liga ficam no nível inativo.
@@ -3727,47 +3961,7 @@ export interface BoardSignal {
   description: string;
 }
 /**
- * O FPGA de uma placa.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Device".
- */
-export interface Device1 {
-  /**
-   * A família, como o Quartus a escreve no `.qsf` (`Cyclone IV E`).
-   */
-  family: string;
-  /**
-   * O modelo, como no `.qsf` (`EP4CE115F29C7`).
-   */
-  part: string;
-}
-/**
- * Como gravar a placa pela USB dela.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Jtag".
- */
-export interface Jtag1 {
-  /**
-   * O cabo.
-   */
-  cable: 'usb-blaster' | 'usb-blasterII';
-  /**
-   * A posição do FPGA na cadeia JTAG, a partir de 1. Na DE10-Nano o FPGA
-   * vem depois do processador ARM (HPS).
-   */
-  position: number;
-  /**
-   * O nome da placa no openFPGALoader (`-b`), se ele a conhece.
-   */
-  openfpgaloader?: string | null;
-}
-/**
  * O resultado de [`build`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FpgaBuildResult".
  */
 export interface FpgaBuildResult {
   /**
@@ -3782,12 +3976,15 @@ export interface FpgaBuildResult {
    * A pasta do projeto do Quartus ([`build_dir`]).
    */
   dir: string;
+  /**
+   * O Quartus que compilou.
+   */
   quartus: Quartus;
   /**
    * Como a compilação terminou. Um design que não alcança o clock
    * compila do mesmo jeito: quem diz é [`FpgaBuildResult::timing`].
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * O passo que falhou.
    */
@@ -3832,7 +4029,7 @@ export interface FpgaBuildResult {
   duration_ms: number;
 }
 /**
- * O Quartus que compilou.
+ * Uma instalação do Quartus Prime.
  */
 export interface Quartus {
   /**
@@ -3850,9 +4047,6 @@ export interface Quartus {
 }
 /**
  * Um recurso da FPGA no resumo do Fitter.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ResourceUsage".
  */
 export interface ResourceUsage {
   /**
@@ -3876,9 +4070,6 @@ export interface ResourceUsage {
 }
 /**
  * O tempo do design.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "TimingSummary".
  */
 export interface TimingSummary {
   /**
@@ -3893,9 +4084,6 @@ export interface TimingSummary {
 /**
  * O tempo de um clock, no pior dos cantos de operação (tensão e
  * temperatura) que o Timing Analyzer analisa.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ClockTiming".
  */
 export interface ClockTiming {
   /**
@@ -3924,34 +4112,14 @@ export interface ClockTiming {
   hold_slack_ns: number | null;
 }
 /**
- * Uma instalação do Quartus Prime.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Quartus".
- */
-export interface Quartus1 {
-  /**
-   * A pasta `quartus` da instalação (`C:\intelFPGA_lite\22.1std\quartus`).
-   */
-  root: string;
-  /**
-   * A pasta dos programas: `bin64` no Windows, `bin` no Linux.
-   */
-  bin: string;
-  /**
-   * A versão, pelo nome da pasta da instalação (`22.1std`).
-   */
-  version?: string | null;
-}
-/**
  * As ligações conferidas, bit a bit: o que o topo da placa precisa para ser
  * gerado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Resolved".
  */
 export interface Resolved {
-  board: Board1;
+  /**
+   * A placa.
+   */
+  board: Board;
   /**
    * O módulo do topo.
    */
@@ -3982,39 +4150,7 @@ export interface Resolved {
   notes: string[];
 }
 /**
- * A placa.
- */
-export interface Board1 {
-  /**
-   * O identificador, usado no `fpga.json` e na CLI (`de2-115`).
-   */
-  id: string;
-  /**
-   * O nome para mostrar (`Terasic DE2-115`).
-   */
-  name: string;
-  /**
-   * De onde vieram os pinos: o manual, a versão e as tabelas.
-   */
-  source: string;
-  device: Device;
-  jtag: Jtag;
-  /**
-   * Os sinais da placa ligados ao FPGA.
-   */
-  signals: BoardSignal[];
-  /**
-   * O que cada sinal é na placa (chaves, LEDs, displays, tela), para a
-   * placa virtual desenhá-los e simulá-los. Um sinal fora daqui também
-   * vai para a placa; só não aparece na placa virtual.
-   */
-  peripherals?: Peripheral[];
-}
-/**
  * Uma porta do topo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "TopPort".
  */
 export interface TopPort {
   /**
@@ -4032,9 +4168,6 @@ export interface TopPort {
 }
 /**
  * A origem de cada bit de uma entrada do topo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "PortDrive".
  */
 export interface PortDrive {
   /**
@@ -4048,9 +4181,6 @@ export interface PortDrive {
 }
 /**
  * O que dirige cada bit de um sinal de saída da placa.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SignalDrive".
  */
 export interface SignalDrive {
   /**
@@ -4068,9 +4198,6 @@ export interface SignalDrive {
 }
 /**
  * Um bit de uma saída do topo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "PortBit".
  */
 export interface PortBit {
   /**
@@ -4088,9 +4215,6 @@ export interface PortBit {
 }
 /**
  * Uma porta ligada a um clock da placa: vai para o `.sdc`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Clock".
  */
 export interface Clock {
   /**
@@ -4108,9 +4232,6 @@ export interface Clock {
 }
 /**
  * Uma ligação como texto, para mostrar.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Connection".
  */
 export interface Connection {
   /**
@@ -4125,9 +4246,6 @@ export interface Connection {
 }
 /**
  * Uma chamada do `iverilog`, ou do GHDL no VHDL, e a árvore que saiu dela.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Elaboration".
  */
 export interface Elaboration {
   /**
@@ -4141,7 +4259,7 @@ export interface Elaboration {
   /**
    * Como esta elaboração terminou. Uma que falha não impede as outras.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * Os módulos que nenhum outro instancia, com o que eles instanciam.
    * Vazio quando a elaboração falhou.
@@ -4155,9 +4273,6 @@ export interface Elaboration {
 }
 /**
  * Uma instância de módulo na hierarquia elaborada.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ModuleInstance".
  */
 export interface ModuleInstance {
   /**
@@ -4203,9 +4318,6 @@ export interface ModuleInstance {
 }
 /**
  * O resultado da correção.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Grade".
  */
 export interface Grade {
   /**
@@ -4215,7 +4327,7 @@ export interface Grade {
   /**
    * Como terminou.
    */
-  verdict: 'solved' | 'compile_error' | 'mismatch' | 'incomplete' | 'timed_out' | 'cancelled';
+  verdict: Verdict;
   /**
    * Quantas amostras o testbench comparou.
    */
@@ -4267,9 +4379,6 @@ export interface Grade {
 }
 /**
  * O resultado de uma saída do módulo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "OutputCheck".
  */
 export interface OutputCheck {
   /**
@@ -4293,9 +4402,6 @@ export interface OutputCheck {
  * A primeira amostra errada: o que entrou e o que saiu, para o aluno
  * refazer o caso de cabeça. Vem das linhas `first` do resumo; um `tb.v`
  * escrito à mão que não as escreve fica sem.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Counterexample".
  */
 export interface Counterexample {
   /**
@@ -4317,9 +4423,6 @@ export interface Counterexample {
 }
 /**
  * O valor de uma entrada no contraexemplo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SignalValue".
  */
 export interface SignalValue {
   /**
@@ -4337,9 +4440,6 @@ export interface SignalValue {
 }
 /**
  * Uma saída no contraexemplo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "OutputValue".
  */
 export interface OutputValue {
   /**
@@ -4369,9 +4469,6 @@ export interface OutputValue {
 }
 /**
  * Um exercício conferido.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "DevExercise".
  */
 export interface DevExercise {
   /**
@@ -4393,9 +4490,6 @@ export interface DevExercise {
 }
 /**
  * Um exercício na lista, com o que o aluno já fez.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ExerciseStatus".
  */
 export interface ExerciseStatus {
   /**
@@ -4425,9 +4519,6 @@ export interface ExerciseStatus {
 }
 /**
  * O que [`Project::move_path`] fez.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "MovedPath".
  */
 export interface MovedPath {
   /**
@@ -4448,15 +4539,12 @@ export interface MovedPath {
 }
 /**
  * Um arquivo registrado no projeto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ProjectFile".
  */
 export interface ProjectFile {
   /**
    * Em qual lista ele está.
    */
-  role: 'synthesizable' | 'testbench';
+  role: FileRole;
   /**
    * Caminho absoluto.
    */
@@ -4473,9 +4561,6 @@ export interface ProjectFile {
 }
 /**
  * O que [`Project::remove_processor`] tirou do projeto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RemovedProcessor".
  */
 export interface RemovedProcessor {
   /**
@@ -4503,9 +4588,6 @@ export interface RemovedProcessor {
  * com o padrão de [`NewProcessor::new`], e, sem `nubits`, com `nbmant` ou
  * `nbexpo` dados, `nubits` vira `nbmant + nbexpo + 1`
  * ([`NewProcessor::nubits_for`]), a única largura que o `asmcomp` aceita.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "NewProcessor".
  */
 export interface NewProcessor {
   /**
@@ -4515,7 +4597,7 @@ export interface NewProcessor {
   /**
    * Linguagem do fonte-modelo.
    */
-  language: 'cmm' | 'cpp';
+  language: Language;
   /**
    * `#NUBITS`: largura da palavra de dados, em bits. Só C±.
    */
@@ -4559,9 +4641,6 @@ export interface NewProcessor {
  * Parâmetros de simulação de um processador, para
  * [`Project::configure_processor`]. `None` em um campo mantém o valor
  * atual.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ProcessorConfig".
  */
 export interface ProcessorConfig {
   /**
@@ -4579,9 +4658,6 @@ export interface ProcessorConfig {
 }
 /**
  * O que é da interface, não do fluxo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FlowOptions".
  */
 export interface FlowOptions {
   /**
@@ -4593,7 +4669,7 @@ export interface FlowOptions {
   /**
    * Como abrir a onda quando o pedido tem `open_wave`.
    */
-  wave?: 'none' | 'window';
+  wave?: WavePolicy;
   /**
    * Quem abre o RTL viewer do `synth --open`: `None` abre no navegador do
    * sistema; `Some(nome)` só grava o HTML, para quem chamou abrir (o
@@ -4620,9 +4696,6 @@ export interface FlowOptions {
 /**
  * Como o watch roda cada rodada. [`WatchOptions::new`] e os campos ausentes
  * em JSON têm os padrões ditos em cada campo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WatchOptions".
  */
 export interface WatchOptions {
   /**
@@ -4666,55 +4739,19 @@ export interface WatchOptions {
 }
 /**
  * O pedido de [`open_wave`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveRequest".
  */
 export interface WaveRequest {
   /**
    * Qual onda.
    */
-  source:
-    | {
-        /**
-         * O arquivo.
-         */
-        path: string;
-        kind: 'file';
-      }
-    | {
-        /**
-         * O processador; `None`, o projeto.
-         */
-        processor?: string | null;
-        kind: 'project';
-      };
+  source: WaveSource;
   /**
    * O layout.
    */
-  layout?:
-    | {
-        kind: 'generated';
-      }
-    | {
-        kind: 'none';
-      }
-    | {
-        kind: 'reset';
-      }
-    | {
-        /**
-         * O arquivo (`.surf.ron` ou `.sucl`).
-         */
-        path: string;
-        kind: 'file';
-      };
+  layout?: LayoutPolicy;
 }
 /**
  * O que o `fpga.json` guarda.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FpgaConfig".
  */
 export interface FpgaConfig {
   /**
@@ -4737,9 +4774,6 @@ export interface FpgaConfig {
  * Uma mudança de ligação feita na placa ([`FpgaConfig::reconnect`]): o sinal
  * da placa, um bit dele ou ele inteiro, e a porta do topo que passa a ir
  * nele.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Reconnect".
  */
 export interface Reconnect {
   /**
@@ -4757,9 +4791,6 @@ export interface Reconnect {
 }
 /**
  * A porta do topo de uma [`Reconnect`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "PortChoice".
  */
 export interface PortChoice {
   /**
@@ -4777,7 +4808,7 @@ export interface PortChoice {
   invert?: boolean;
 }
 /**
- * `initialize`.
+ * O que `initialize` devolve.
  */
 export interface ServerInfo {
   /**
@@ -4805,7 +4836,7 @@ export interface ServerInfo {
   methods: string[];
 }
 /**
- * `project.create`, `project.status`, `project.testbench`.
+ * O projeto inteiro, como uma interface o mostra. Só lê o disco.
  */
 export interface ProjectStatus {
   /**
@@ -4889,9 +4920,6 @@ export interface ProjectStatus {
 /**
  * Um processador, com o que uma interface precisa saber dele além do
  * [`Processor`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ProcessorStatus".
  */
 export interface ProcessorStatus {
   /**
@@ -4902,7 +4930,7 @@ export interface ProcessorStatus {
   /**
    * A linguagem do fonte.
    */
-  language: 'cmm' | 'cpp';
+  language: Language;
   /**
    * `<raiz>/<nome>`: o fonte e os arquivos que a pessoa escreve (os que
    * inicializam arrays, `input_<n>.txt`, `cade_<n>.txt`, os cabeçalhos
@@ -4960,13 +4988,13 @@ export interface ProcessorStatus {
    * A onda da simulação do processador, se já existe.
    */
   waveform: string | null;
+  /**
+   * O que o build gerou e existe no disco.
+   */
   generated: GeneratedFiles;
 }
 /**
  * Um arquivo de porta de entrada ou de saída de um processador.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "PortFile".
  */
 export interface PortFile {
   /**
@@ -4979,7 +5007,8 @@ export interface PortFile {
   path: string;
 }
 /**
- * O que o build gerou e existe no disco.
+ * Os arquivos que o build de um processador gera, pelo papel. Só entram os
+ * que existem.
  */
 export interface GeneratedFiles {
   /**
@@ -5008,22 +5037,12 @@ export interface GeneratedFiles {
 /**
  * Um aviso de [`Project::issues`]: algo estranho no `.spf` que não impede
  * de abrir.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ProjectIssue".
  */
 export interface ProjectIssue {
   /**
    * O tipo, para a interface traduzir.
    */
-  kind:
-    | 'rescued_path'
-    | 'selection_not_registered'
-    | 'testbench_as_top'
-    | 'invalid_processor_name'
-    | 'duplicate_file'
-    | 'nested_project'
-    | 'legacy_layout';
+  kind: IssueKind;
   /**
    * O arquivo ou a pasta envolvida, absoluta.
    */
@@ -5071,27 +5090,7 @@ export interface TopOutcome {
   module_error: ErrorInfo | null;
 }
 /**
- * `project.move`.
- */
-export interface MovedPath1 {
-  /**
-   * Onde estava, absoluto.
-   */
-  from: string;
-  /**
-   * Onde ficou, absoluto.
-   */
-  to: string;
-  /**
-   * Os arquivos registrados no `.spf` que mudaram de lugar, já com o
-   * caminho novo: o próprio arquivo, ou os que estavam dentro da pasta.
-   * Continuam com o mesmo papel e a mesma marca de topo ou de testbench
-   * escolhido.
-   */
-  files: ProjectFile[];
-}
-/**
- * `project.convert`.
+ * O que [`Project::convert_layout`] fez.
  */
 export interface LayoutConversion {
   /**
@@ -5123,7 +5122,7 @@ export interface LayoutConversion {
   remaining_dirs: string[];
 }
 /**
- * `project.check_name`, `processor.check_name`.
+ * `project.check_name` e `processor.check_name`.
  */
 export interface NameCheck {
   /**
@@ -5136,7 +5135,16 @@ export interface NameCheck {
   error: ErrorInfo | null;
 }
 /**
- * `processor.add`, `processor.set`.
+ * Um processador do projeto, com todos os caminhos já absolutos.
+ *
+ * Os valores de simulação (`frequency_mhz`, `clocks`, `show_arrays`) vêm do
+ * `.spf` (`clk`, `numClocks`, `showArrays`) ou dos padrões da AURORA
+ * ([`DEFAULT_FREQUENCY_MHZ`], [`DEFAULT_CLOCKS`], `false`). Para mudá-los
+ * só num build, use [`BuildOptions`](crate::BuildOptions).
+ *
+ * A linguagem é resolvida como na AURORA: `language` declarada no `.spf`;
+ * senão a extensão de `sourceFile`/`cmmFile`; senão o arquivo que existir na
+ * pasta do processador (`<nome>.cmm` antes de `<nome>.cpp`); senão C±.
  */
 export interface Processor {
   /**
@@ -5147,7 +5155,7 @@ export interface Processor {
   /**
    * A linguagem do fonte.
    */
-  language: 'cmm' | 'cpp';
+  language: Language;
   /**
    * `<raiz>/<nome>`: o fonte e os arquivos que a pessoa escreve (os que
    * inicializam arrays, `input_<n>.txt`, `cade_<n>.txt`, os cabeçalhos
@@ -5187,83 +5195,18 @@ export interface Processor {
  * `processor.remove`.
  */
 export interface ProcessorRemoval {
-  removed: RemovedProcessor1;
+  /**
+   * O que saiu: o nome, a pasta e os arquivos que saíram das listas.
+   */
+  removed: RemovedProcessor;
   /**
    * A pasta foi para a lixeira do sistema.
    */
   trashed: boolean;
 }
 /**
- * O que saiu: o nome, a pasta e os arquivos que saíram das listas.
- */
-export interface RemovedProcessor1 {
-  /**
-   * O nome do processador.
-   */
-  name: string;
-  /**
-   * A pasta dele (`<raiz>/<nome>`), que continua no disco.
-   */
-  dir: string;
-  /**
-   * Os arquivos de dentro da pasta que estavam registrados e saíram das
-   * listas: o papel de cada um e se era o topo ou o testbench escolhido.
-   */
-  unregistered: ProjectFile[];
-}
-/**
- * `processor.defaults`.
- */
-export interface NewProcessor1 {
-  /**
-   * Nome do processador: letras, dígitos e `_`, começando por letra ou `_`.
-   */
-  name: string;
-  /**
-   * Linguagem do fonte-modelo.
-   */
-  language: 'cmm' | 'cpp';
-  /**
-   * `#NUBITS`: largura da palavra de dados, em bits. Só C±.
-   */
-  nubits?: number;
-  /**
-   * `#NBMANT`: bits de mantissa do ponto flutuante do SAPHO (não é IEEE
-   * 754). Só C±.
-   */
-  nbmant?: number;
-  /**
-   * `#NBEXPO`: bits de expoente do ponto flutuante. Só C±.
-   */
-  nbexpo?: number;
-  /**
-   * `#NUGAIN`: divisor de `norm(x)`. Precisa ser potência de dois, senão o
-   * `cmmcomp` recusa (um divisor genérico viraria o caminho crítico da
-   * ULA). Só C±; o fonte só traz a diretiva quando difere de 128, o
-   * padrão do YANC.
-   */
-  nugain?: number;
-  /**
-   * `#NDSTAC`: profundidade da pilha de dados. Só C±. `None`, o padrão:
-   * sem a diretiva, e o `asmcomp` calcula a profundidade pelo programa.
-   */
-  ndstac?: number | null;
-  /**
-   * `#SDEPTH`: profundidade da pilha de instruções (chamadas). Só C±.
-   * `None`, o padrão: sem a diretiva, calculada pelo programa.
-   */
-  sdepth?: number | null;
-  /**
-   * `#NUIOIN` / `#pragma yanc nuioin`: número de portas de entrada.
-   */
-  input_ports?: number;
-  /**
-   * `#NUIOOU` / `#pragma yanc nuioou`: número de portas de saída.
-   */
-  output_ports?: number;
-}
-/**
- * `wave.layout`.
+ * `wave.layout`: o que um visualizador próprio precisa para mostrar a
+ * onda com o layout da AURORA.
  */
 export interface WaveLayoutInfo {
   /**
@@ -5289,9 +5232,6 @@ export interface WaveLayoutInfo {
 }
 /**
  * O layout de uma onda, em memória.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveLayout".
  */
 export interface WaveLayout {
   /**
@@ -5320,9 +5260,6 @@ export interface WaveLayout {
 /**
  * Um tradutor de valor do Surfer: um arquivo `Name = <nome>`, `Bits = <n>`
  * e uma linha `<valor> <texto>` por valor.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "MappingTranslator".
  */
 export interface MappingTranslator {
   /**
@@ -5336,9 +5273,6 @@ export interface MappingTranslator {
 }
 /**
  * Um processador SAPHO achado na onda.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveProcessor".
  */
 export interface WaveProcessor {
   /**
@@ -5373,9 +5307,6 @@ export interface WaveProcessor {
 /**
  * O layout salvo no projeto para a onda de um testbench:
  * `wave/<testbench>.surf.ron` ([`saved_layout`]).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SavedLayout".
  */
 export interface SavedLayout {
   /**
@@ -5393,7 +5324,7 @@ export interface SavedLayout {
   customized: boolean;
 }
 /**
- * `fpga.top`.
+ * Um módulo e as portas dele, na ordem da declaração.
  */
 export interface ModuleInterface {
   /**
@@ -5411,9 +5342,6 @@ export interface ModuleInterface {
 }
 /**
  * Uma porta de um módulo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Port".
  */
 export interface Port {
   /**
@@ -5423,7 +5351,7 @@ export interface Port {
   /**
    * Direção.
    */
-  direction: 'input' | 'output' | 'inout';
+  direction: PortDirection;
   /**
    * Largura em bits, com os parâmetros nos valores padrão.
    */
@@ -5434,7 +5362,8 @@ export interface Port {
   signed: boolean;
 }
 /**
- * `vboard.layout`.
+ * A placa virtual de um projeto: a placa, o topo e cada periférico, ligado
+ * ao projeto ou não, com as larguras. É o que uma interface desenha.
  */
 export interface BoardLayout {
   /**
@@ -5465,9 +5394,6 @@ export interface BoardLayout {
 }
 /**
  * Um periférico na placa virtual.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LayoutPeripheral".
  */
 export interface LayoutPeripheral {
   /**
@@ -5476,100 +5402,9 @@ export interface LayoutPeripheral {
    */
   id: string;
   /**
-   * Um periférico da placa: o tipo e os sinais dele. A placa virtual simula
-   * cada um nos pinos, como a placa de verdade os liga ao FPGA.
+   * O tipo e os sinais, como no JSON da placa.
    */
-  peripheral:
-    | {
-        /**
-         * O sinal de entrada.
-         */
-        signal: string;
-        kind: 'switches';
-      }
-    | {
-        /**
-         * O sinal de entrada.
-         */
-        signal: string;
-        kind: 'buttons';
-      }
-    | {
-        /**
-         * O sinal de saída.
-         */
-        signal: string;
-        /**
-         * A cor dos LEDs.
-         */
-        color: 'red' | 'green' | 'blue' | 'yellow';
-        kind: 'leds';
-      }
-    | {
-        /**
-         * Os dígitos, da esquerda para a direita.
-         */
-        digits: string[];
-        kind: 'seven_segment';
-      }
-    | {
-        /**
-         * O canal vermelho.
-         */
-        red: string;
-        /**
-         * O canal verde.
-         */
-        green: string;
-        /**
-         * O canal azul.
-         */
-        blue: string;
-        /**
-         * O sincronismo horizontal.
-         */
-        hsync: string;
-        /**
-         * O sincronismo vertical.
-         */
-        vsync: string;
-        /**
-         * O vídeo ativo (`VGA_BLANK_N`, `DE`), se a placa tem.
-         */
-        blank?: string | null;
-        /**
-         * O relógio de pixel que o projeto entrega ao conversor
-         * (`VGA_CLK`), se a placa tem.
-         */
-        clock?: string | null;
-        kind: 'vga';
-      }
-    | {
-        /**
-         * O relógio do teclado (entrada do FPGA).
-         */
-        clock: string;
-        /**
-         * O dado do teclado (entrada do FPGA).
-         */
-        data: string;
-        kind: 'ps2';
-      }
-    | {
-        /**
-         * O que o projeto transmite (saída do FPGA).
-         */
-        tx: string;
-        /**
-         * O que o projeto recebe (entrada do FPGA), se a placa liga.
-         */
-        rx?: string | null;
-        /**
-         * A velocidade padrão, em bits por segundo.
-         */
-        baud: number;
-        kind: 'uart';
-      };
+  peripheral: Peripheral;
   /**
    * Algum sinal do periférico chega ao projeto. Um periférico solto
    * aparece apagado: o projeto não o usa.
@@ -5582,9 +5417,6 @@ export interface LayoutPeripheral {
 }
 /**
  * Um sinal de um periférico.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LayoutSignal".
  */
 export interface LayoutSignal {
   /**
@@ -5613,9 +5445,6 @@ export interface LayoutSignal {
 }
 /**
  * Um relógio da placa que chega ao projeto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LayoutClock".
  */
 export interface LayoutClock {
   /**
@@ -5628,9 +5457,13 @@ export interface LayoutClock {
   mhz: number;
 }
 /**
- * `vboard.run`.
+ * A placa virtual compilada e rodada: a compilação e, se ela deu certo,
+ * como a execução terminou.
  */
 export interface BoardRun {
+  /**
+   * A compilação.
+   */
   build: BoardBuild;
   /**
    * Como a execução terminou; `None` se a compilação falhou.
@@ -5638,13 +5471,14 @@ export interface BoardRun {
   outcome: SessionOutcome | null;
 }
 /**
- * A compilação.
+ * O resultado de [`build`]: a placa e o executável, ou os erros do
+ * Verilator e do compilador C++.
  */
 export interface BoardBuild {
   /**
    * Como terminou. `failed` é Verilog (ou ligação) que não compila.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * O passo que falhou, quando for o caso (`verilate`).
    */
@@ -5667,7 +5501,7 @@ export interface BoardBuild {
    * A placa virtual do projeto; `None` quando um processador não compilou,
    * antes de o topo poder ser lido.
    */
-  layout: BoardLayout1 | null;
+  layout: BoardLayout | null;
   /**
    * O executável, se a compilação deu certo.
    */
@@ -5678,50 +5512,13 @@ export interface BoardBuild {
   duration_ms: number;
 }
 /**
- * A placa virtual de um projeto: a placa, o topo e cada periférico, ligado
- * ao projeto ou não, com as larguras. É o que uma interface desenha.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BoardLayout".
- */
-export interface BoardLayout1 {
-  /**
-   * A placa (`de2-115`).
-   */
-  board: string;
-  /**
-   * O nome da placa (`Terasic DE2-115`).
-   */
-  board_name: string;
-  /**
-   * O módulo do projeto que vai na placa.
-   */
-  top: string;
-  /**
-   * Os periféricos, na ordem do JSON da placa.
-   */
-  peripherals: LayoutPeripheral[];
-  /**
-   * Os relógios da placa que chegam ao projeto.
-   */
-  clocks: LayoutClock[];
-  /**
-   * Os ajustes das ligações (larguras completadas ou cortadas, entradas
-   * soltas), como no fluxo da placa.
-   */
-  notes: string[];
-}
-/**
  * Como a placa virtual terminou.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SessionOutcome".
  */
 export interface SessionOutcome {
   /**
    * Por que terminou.
    */
-  reason: 'stopped' | 'finished' | 'crashed';
+  reason: EndReason;
   /**
    * O tempo simulado no fim, em picossegundos.
    */
@@ -5729,28 +5526,7 @@ export interface SessionOutcome {
   /**
    * Como o processo terminou.
    */
-  termination:
-    | {
-        kind: 'exited';
-        value: number;
-      }
-    | {
-        kind: 'signaled';
-        value: number;
-      }
-    | {
-        kind: 'exception';
-        value: number;
-      }
-    | {
-        kind: 'cancelled';
-      }
-    | {
-        kind: 'timed_out';
-      }
-    | {
-        kind: 'unknown';
-      };
+  termination: Termination;
   /**
    * Quanto rodou, em milissegundos.
    */
@@ -5761,7 +5537,8 @@ export interface SessionOutcome {
   tail: string[];
 }
 /**
- * `flow.run`.
+ * O resultado de um fluxo. Os campos de uma fase que não rodou ficam `None`
+ * ou vazios.
  */
 export interface FlowOutcome {
   /**
@@ -5778,7 +5555,7 @@ export interface FlowOutcome {
    * `Failed` se alguma fase falhou (inclusive um build de `Build`, que
    * compila todos); senão `Succeeded`.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * `status == Succeeded`.
    */
@@ -5870,15 +5647,10 @@ export interface FlowOutcome {
    * A correção de um exercício (`learn`): o `Grade` do aurora-learn, em
    * JSON (o core não conhece o tipo).
    */
-  learn: {
-    [k: string]: unknown | undefined;
-  };
+  learn: unknown;
 }
 /**
  * O resultado de [`hierarchy`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "HierarchyResult".
  */
 export interface HierarchyResult {
   /**
@@ -5896,7 +5668,7 @@ export interface HierarchyResult {
    * `Succeeded` se todas as elaborações deram certo; senão, como terminou
    * a primeira que não deu.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * `elaborate` quando uma elaboração falhou ou foi cancelada.
    */
@@ -5925,9 +5697,6 @@ export interface HierarchyResult {
  * `Succeeded`, mesmo que o circuito esteja errado: conferir o comportamento
  * é olhar `outputs` e a onda. O stdout do testbench (`$display`) está no
  * `stdout` do passo `simulate`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SimulationResult".
  */
 export interface SimulationResult {
   /**
@@ -5938,7 +5707,7 @@ export interface SimulationResult {
    * O simulador usado. Na simulação rápida de um testbench Verilog, o
    * Verilator, qualquer que fosse o pedido.
    */
-  simulator: 'icarus' | 'verilator' | 'ghdl';
+  simulator: Simulator;
   /**
    * A simulação rápida ([`SimulationOptions::fast`]): rodou sem gravar
    * onda, e `waveform` é `null`.
@@ -5947,7 +5716,7 @@ export interface SimulationResult {
   /**
    * Como a simulação terminou.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * O passo que falhou, quando for o caso: `elaborate` / `verilate`
    * (Verilog que não compila) ou `simulate` (a simulação em si).
@@ -5997,9 +5766,6 @@ export interface SimulationResult {
 /**
  * Uma onda gerada por simulação, pronta para
  * [`open_waveform`](crate::open_waveform).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Waveform".
  */
 export interface Waveform {
   /**
@@ -6009,13 +5775,10 @@ export interface Waveform {
   /**
    * O formato do conteúdo.
    */
-  format: 'vcd' | 'fst' | 'ghw';
+  format: WaveformFormat;
 }
 /**
  * O resultado dos testes de um testbench cocotb, lido do `results.xml`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "TestReport".
  */
 export interface TestReport {
   /**
@@ -6041,9 +5804,6 @@ export interface TestReport {
 }
 /**
  * Um teste (`@cocotb.test()`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "TestCase".
  */
 export interface TestCase {
   /**
@@ -6053,7 +5813,7 @@ export interface TestCase {
   /**
    * Como terminou.
    */
-  status: 'passed' | 'failed' | 'skipped';
+  status: TestStatus;
   /**
    * Por que falhou (a mensagem da exceção) ou não rodou; `null` quando
    * passou.
@@ -6075,9 +5835,6 @@ export interface TestCase {
  * No schema chama-se `FlowPortValues`: o `PortValues` do relatório `sim`
  * da CLI tem o erro em texto, e os dois convivem no mesmo conjunto de
  * tipos gerados.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FlowPortValues".
  */
 export interface FlowPortValues {
   /**
@@ -6108,9 +5865,6 @@ export interface FlowPortValues {
 }
 /**
  * O resultado de [`synthesize`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SynthesisResult".
  */
 export interface SynthesisResult {
   /**
@@ -6120,7 +5874,7 @@ export interface SynthesisResult {
   /**
    * Como a síntese terminou.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * `synthesize` quando falhou.
    */
@@ -6159,9 +5913,6 @@ export interface SynthesisResult {
 /**
  * O que o `stat` do Yosys contou. Uma contagem que ele não informou fica
  * `null`, e é diferente de zero.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SynthesisStatistics".
  */
 export interface SynthesisStatistics {
   /**
@@ -6216,9 +5967,6 @@ export interface SynthesisStatistics {
 }
 /**
  * Quantas células de um tipo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CellUsage".
  */
 export interface CellUsage {
   /**
@@ -6232,9 +5980,6 @@ export interface CellUsage {
 }
 /**
  * O resultado de [`render_schematic`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SchematicResult".
  */
 export interface SchematicResult {
   /**
@@ -6245,7 +5990,7 @@ export interface SchematicResult {
    * Como terminou. Uma mensagem de erro do `dot` conta como falha mesmo
    * que ele saia com código 0.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * `graph` (Yosys) ou `render` (`dot`) quando falhou.
    */
@@ -6274,9 +6019,6 @@ export interface SchematicResult {
 }
 /**
  * A onda aberta no surfer-aurora, que continua aberto depois.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveOpened".
  */
 export interface WaveOpened {
   /**
@@ -6329,9 +6071,6 @@ export interface WaveOpened {
 }
 /**
  * O layout salvo no projeto para a onda aberta.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SavedLayoutInfo".
  */
 export interface SavedLayoutInfo {
   /**
@@ -6345,9 +6084,6 @@ export interface SavedLayoutInfo {
 }
 /**
  * O resultado de [`program`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FpgaProgramResult".
  */
 export interface FpgaProgramResult {
   /**
@@ -6367,11 +6103,14 @@ export interface FpgaProgramResult {
    * A posição da FPGA na cadeia JTAG (o `@n`).
    */
   position: number;
-  quartus: Quartus2;
+  /**
+   * O Quartus que gravou.
+   */
+  quartus: Quartus;
   /**
    * Como a gravação terminou.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * `program` quando falhou.
    */
@@ -6390,24 +6129,7 @@ export interface FpgaProgramResult {
   duration_ms: number;
 }
 /**
- * O Quartus que gravou.
- */
-export interface Quartus2 {
-  /**
-   * A pasta `quartus` da instalação (`C:\intelFPGA_lite\22.1std\quartus`).
-   */
-  root: string;
-  /**
-   * A pasta dos programas: `bin64` no Windows, `bin` no Linux.
-   */
-  bin: string;
-  /**
-   * A versão, pelo nome da pasta da instalação (`22.1std`).
-   */
-  version?: string | null;
-}
-/**
- * `flow.watch`.
+ * O fim do watch.
  */
 export interface WatchSummary {
   /**
@@ -6421,59 +6143,8 @@ export interface WatchSummary {
   last: Status | null;
 }
 /**
- * A onda aberta no surfer-aurora, que continua aberto depois.
- */
-export interface WaveOpened1 {
-  /**
-   * O arquivo da onda.
-   */
-  waveform: string;
-  /**
-   * O PID do surfer-aurora.
-   */
-  pid: number;
-  /**
-   * Onde vai o stdout e o stderr do surfer-aurora.
-   */
-  log: string;
-  /**
-   * O estado do Surfer com que a onda abriu (`.surf.ron` ou `.sucl`): o
-   * layout salvo no projeto, o gerado, ou o de um exercício; `None` sem
-   * layout.
-   */
-  layout: string | null;
-  /**
-   * O layout salvo no projeto (`wave/<testbench>.surf.ron`), onde o
-   * Surfer salva (Ctrl+S); `None` numa onda fora de projeto ou sem layout
-   * gerado.
-   */
-  saved_layout: SavedLayoutInfo | null;
-  /**
-   * Os processadores do layout gerado.
-   */
-  processors: WaveProcessor[];
-  /**
-   * A escolha de sinais que o layout gerado seguiu (`wave/<testbench>.json`);
-   * vazia sem escolha ou sem layout gerado.
-   */
-  selection: string[];
-  /**
-   * Os processadores compilados de novo depois desta simulação: o PC e a
-   * linha aparecem como números.
-   */
-  outdated: string[];
-  /**
-   * O layout gerado falhou e a onda abriu sem ele: o motivo.
-   */
-  layout_error: string | null;
-  /**
-   * Com [`LayoutPolicy::Reset`]: o testbench cujo layout salvo foi
-   * apagado antes de abrir.
-   */
-  reset_deleted: string | null;
-}
-/**
- * `wave.signals`.
+ * A árvore de sinais do testbench do projeto, para escolher o que a onda
+ * grava ([`wave_signals`]).
  */
 export interface WaveSignals {
   /**
@@ -6504,9 +6175,9 @@ export interface WaveSignals {
    */
   unknown: string[];
   /**
-   * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
+   * Como a elaboração terminou.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * A elaboração (`iverilog`).
    */
@@ -6523,9 +6194,6 @@ export interface WaveSignals {
 /**
  * Um escopo da árvore: uma instância de módulo, ou um bloco `generate` ou
  * `begin` com nome.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SignalScope".
  */
 export interface SignalScope {
   /**
@@ -6539,7 +6207,7 @@ export interface SignalScope {
   /**
    * Instância de módulo, bloco `generate` ou bloco com nome.
    */
-  kind: 'module' | 'generate' | 'block';
+  kind: ScopeKind;
   /**
    * O módulo, numa instância.
    */
@@ -6560,9 +6228,6 @@ export interface SignalScope {
 }
 /**
  * Um sinal da árvore.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveSignal".
  */
 export interface WaveSignal {
   /**
@@ -6580,14 +6245,14 @@ export interface WaveSignal {
   /**
    * `reg`, `wire`, `integer` ou `real`.
    */
-  kind: 'reg' | 'wire' | 'integer' | 'real';
+  kind: SignalKind;
   /**
    * A direção, quando o sinal é uma porta do módulo.
    */
   direction: PortDirection | null;
 }
 /**
- * `wave.choose`.
+ * A escolha de sinais depois da mudança.
  */
 export interface WaveChoiceOutcome {
   /**
@@ -6606,9 +6271,6 @@ export interface WaveChoiceOutcome {
 }
 /**
  * Uma linha de [`list`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RunSummary".
  */
 export interface RunSummary {
   /**
@@ -6638,7 +6300,7 @@ export interface RunSummary {
   /**
    * Quanto dos tempos de simulação tem.
    */
-  simulation: 'available' | 'partial' | 'unavailable';
+  simulation: Availability;
   /**
    * O `record.json` pôde ser lido.
    */
@@ -6656,6 +6318,9 @@ export interface ReportView {
    * O `report.txt`.
    */
   path: string;
+  /**
+   * O que a comparação usa.
+   */
   record: RunRecord;
   /**
    * O `report.txt`, sem mudança.
@@ -6663,7 +6328,8 @@ export interface ReportView {
   text: string;
 }
 /**
- * O que a comparação usa.
+ * Um relatório guardado: o que a comparação e a lista usam. O texto fica ao
+ * lado, em `report.txt` ([`report_text`]).
  */
 export interface RunRecord {
   /**
@@ -6674,6 +6340,9 @@ export interface RunRecord {
    * O identificador (`run-000042`).
    */
   id: string;
+  /**
+   * O contexto da operação.
+   */
   metadata: RunMetadata;
   /**
    * As estatísticas do Yosys, quando houve síntese e o Yosys as gravou.
@@ -6685,7 +6354,7 @@ export interface RunRecord {
   simulation: SimulationTimings | null;
 }
 /**
- * O contexto da operação.
+ * O contexto de uma operação guardada.
  */
 export interface RunMetadata {
   /**
@@ -6697,9 +6366,9 @@ export interface RunMetadata {
    */
   command: string;
   /**
-   * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
+   * Como terminou.
    */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
+  status: Status;
   /**
    * Quanto levou, do começo ao fim, em milissegundos.
    */
@@ -6739,13 +6408,13 @@ export interface RunMetadata {
    * O contexto da simulação, quando houve.
    */
   simulation: SimulationContext | null;
+  /**
+   * A máquina.
+   */
   environment: Environment;
 }
 /**
  * O que decide se duas sínteses se comparam, e o que vira aviso.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SynthesisContext".
  */
 export interface SynthesisContext {
   /**
@@ -6763,15 +6432,12 @@ export interface SynthesisContext {
 }
 /**
  * O que decide se duas simulações se comparam, e o que vira aviso.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SimulationContext".
  */
 export interface SimulationContext {
   /**
    * O simulador.
    */
-  simulator: 'icarus' | 'verilator' | 'ghdl';
+  simulator: Simulator;
   /**
    * O testbench (o módulo de topo simulado).
    */
@@ -6795,7 +6461,9 @@ export interface SimulationContext {
   waveform: boolean;
 }
 /**
- * A máquina.
+ * A máquina onde a operação rodou. O que o sistema não informa sem rodar
+ * outro programa fica `null`: a AURORA só lê arquivos do sistema (no Linux,
+ * `/proc` e `/etc/os-release`) e o `uname`.
  */
 export interface Environment {
   /**
@@ -6839,9 +6507,6 @@ export interface Environment {
 /**
  * Os tempos de uma simulação, em milissegundos de relógio. O tempo simulado
  * é outra grandeza: o quanto o tempo andou dentro do modelo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SimulationTimings".
  */
 export interface SimulationTimings {
   /**
@@ -6867,19 +6532,25 @@ export interface SimulationTimings {
   simulated_fs: number | null;
 }
 /**
- * `history.compare`.
+ * Dois relatórios comparados: o atual contra a referência.
  */
 export interface RunComparison {
   /**
    * O relatório atual.
    */
   current_id: string;
-  current: RunMetadata1;
+  /**
+   * O contexto dele.
+   */
+  current: RunMetadata;
   /**
    * A referência.
    */
   baseline_id: string;
-  baseline: RunMetadata2;
+  /**
+   * O contexto dela.
+   */
+  baseline: RunMetadata;
   /**
    * A síntese comparada; `null` se os dois não têm estatísticas do mesmo
    * topo.
@@ -6897,124 +6568,7 @@ export interface RunComparison {
   warnings: string[];
 }
 /**
- * O contexto dele.
- */
-export interface RunMetadata1 {
-  /**
-   * Quando terminou, em UTC (`2026-10-03T21:04:05Z`).
-   */
-  timestamp: string;
-  /**
-   * O comando.
-   */
-  command: string;
-  /**
-   * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * Quanto levou, do começo ao fim, em milissegundos.
-   */
-  duration_ms: number;
-  /**
-   * A versão que gravou. `lace_version` nos relatórios gravados pelo
-   * Lace, que a `.lace` levada para a `.aurora8` traz.
-   */
-  aurora_version: string;
-  /**
-   * O que identifica o projeto: um hash da raiz dele. Relatórios de
-   * projetos diferentes não se comparam.
-   */
-  project: string;
-  /**
-   * O nome do projeto.
-   */
-  project_name: string;
-  /**
-   * O bundle de ferramentas (`2026.09.29`) e a plataforma.
-   */
-  bundle: string;
-  /**
-   * `linux-x64`, `darwin-arm64`, `windows-x64`.
-   */
-  platform: string;
-  /**
-   * O módulo de topo: o da síntese, ou o testbench simulado, ou o topo do
-   * projeto.
-   */
-  top: string | null;
-  /**
-   * O contexto da síntese, quando houve.
-   */
-  synthesis: SynthesisContext | null;
-  /**
-   * O contexto da simulação, quando houve.
-   */
-  simulation: SimulationContext | null;
-  environment: Environment;
-}
-/**
- * O contexto dela.
- */
-export interface RunMetadata2 {
-  /**
-   * Quando terminou, em UTC (`2026-10-03T21:04:05Z`).
-   */
-  timestamp: string;
-  /**
-   * O comando.
-   */
-  command: string;
-  /**
-   * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * Quanto levou, do começo ao fim, em milissegundos.
-   */
-  duration_ms: number;
-  /**
-   * A versão que gravou. `lace_version` nos relatórios gravados pelo
-   * Lace, que a `.lace` levada para a `.aurora8` traz.
-   */
-  aurora_version: string;
-  /**
-   * O que identifica o projeto: um hash da raiz dele. Relatórios de
-   * projetos diferentes não se comparam.
-   */
-  project: string;
-  /**
-   * O nome do projeto.
-   */
-  project_name: string;
-  /**
-   * O bundle de ferramentas (`2026.09.29`) e a plataforma.
-   */
-  bundle: string;
-  /**
-   * `linux-x64`, `darwin-arm64`, `windows-x64`.
-   */
-  platform: string;
-  /**
-   * O módulo de topo: o da síntese, ou o testbench simulado, ou o topo do
-   * projeto.
-   */
-  top: string | null;
-  /**
-   * O contexto da síntese, quando houve.
-   */
-  synthesis: SynthesisContext | null;
-  /**
-   * O contexto da simulação, quando houve.
-   */
-  simulation: SimulationContext | null;
-  environment: Environment;
-}
-/**
  * As estatísticas de síntese, comparadas.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SynthesisComparison".
  */
 export interface SynthesisComparison {
   /**
@@ -7053,28 +6607,19 @@ export interface SynthesisComparison {
 }
 /**
  * Uma contagem do resumo, comparada.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SynthesisMetricComparison".
  */
 export interface SynthesisMetricComparison {
   /**
    * Qual.
    */
-  metric:
-    | 'modules'
-    | 'wires'
-    | 'wire_bits'
-    | 'public_wires'
-    | 'public_wire_bits'
-    | 'memories'
-    | 'memory_bits'
-    | 'processes'
-    | 'cells';
+  metric: SynthesisMetric;
+  /**
+   * A comparação.
+   */
   comparison: MetricComparison;
 }
 /**
- * A comparação.
+ * Um número comparado.
  */
 export interface MetricComparison {
   /**
@@ -7088,7 +6633,7 @@ export interface MetricComparison {
   /**
    * O que mudou.
    */
-  change: 'unchanged' | 'increased' | 'decreased' | 'added' | 'removed' | 'not_comparable';
+  change: Change;
   /**
    * Atual menos referência.
    */
@@ -7102,168 +6647,42 @@ export interface MetricComparison {
 }
 /**
  * Um tipo de célula, comparado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CellComparison".
  */
 export interface CellComparison {
   /**
    * O tipo (`$add`).
    */
   cell_type: string;
-  usage: MetricComparison1;
-}
-/**
- * A comparação. Um tipo que só existe de um lado conta como 0 do outro,
- * com `added` ou `removed`.
- */
-export interface MetricComparison1 {
   /**
-   * Na referência.
+   * A comparação. Um tipo que só existe de um lado conta como 0 do outro,
+   * com `added` ou `removed`.
    */
-  baseline: number | null;
-  /**
-   * No atual.
-   */
-  current: number | null;
-  /**
-   * O que mudou.
-   */
-  change: 'unchanged' | 'increased' | 'decreased' | 'added' | 'removed' | 'not_comparable';
-  /**
-   * Atual menos referência.
-   */
-  delta: number | null;
-  /**
-   * A variação em porcentagem da referência. `null` quando não se
-   * compara ou quando a referência é zero e o atual não (não há
-   * porcentagem de zero; o texto mostra `new`).
-   */
-  percent: number | null;
+  usage: MetricComparison;
 }
 /**
  * Os tempos de simulação, comparados.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "TimingComparison".
  */
 export interface TimingComparison {
-  compile: MetricComparison2;
-  execution: MetricComparison3;
-  total: MetricComparison4;
-  simulated: MetricComparison5;
+  /**
+   * Compilação, em milissegundos.
+   */
+  compile: MetricComparison;
+  /**
+   * Execução, em milissegundos.
+   */
+  execution: MetricComparison;
+  /**
+   * A simulação inteira, em milissegundos.
+   */
+  total: MetricComparison;
+  /**
+   * O tempo simulado, em femtossegundos.
+   */
+  simulated: MetricComparison;
   /**
    * As duas rodaram em máquinas diferentes.
    */
   environment_changed: boolean;
-}
-/**
- * Compilação, em milissegundos.
- */
-export interface MetricComparison2 {
-  /**
-   * Na referência.
-   */
-  baseline: number | null;
-  /**
-   * No atual.
-   */
-  current: number | null;
-  /**
-   * O que mudou.
-   */
-  change: 'unchanged' | 'increased' | 'decreased' | 'added' | 'removed' | 'not_comparable';
-  /**
-   * Atual menos referência.
-   */
-  delta: number | null;
-  /**
-   * A variação em porcentagem da referência. `null` quando não se
-   * compara ou quando a referência é zero e o atual não (não há
-   * porcentagem de zero; o texto mostra `new`).
-   */
-  percent: number | null;
-}
-/**
- * Execução, em milissegundos.
- */
-export interface MetricComparison3 {
-  /**
-   * Na referência.
-   */
-  baseline: number | null;
-  /**
-   * No atual.
-   */
-  current: number | null;
-  /**
-   * O que mudou.
-   */
-  change: 'unchanged' | 'increased' | 'decreased' | 'added' | 'removed' | 'not_comparable';
-  /**
-   * Atual menos referência.
-   */
-  delta: number | null;
-  /**
-   * A variação em porcentagem da referência. `null` quando não se
-   * compara ou quando a referência é zero e o atual não (não há
-   * porcentagem de zero; o texto mostra `new`).
-   */
-  percent: number | null;
-}
-/**
- * A simulação inteira, em milissegundos.
- */
-export interface MetricComparison4 {
-  /**
-   * Na referência.
-   */
-  baseline: number | null;
-  /**
-   * No atual.
-   */
-  current: number | null;
-  /**
-   * O que mudou.
-   */
-  change: 'unchanged' | 'increased' | 'decreased' | 'added' | 'removed' | 'not_comparable';
-  /**
-   * Atual menos referência.
-   */
-  delta: number | null;
-  /**
-   * A variação em porcentagem da referência. `null` quando não se
-   * compara ou quando a referência é zero e o atual não (não há
-   * porcentagem de zero; o texto mostra `new`).
-   */
-  percent: number | null;
-}
-/**
- * O tempo simulado, em femtossegundos.
- */
-export interface MetricComparison5 {
-  /**
-   * Na referência.
-   */
-  baseline: number | null;
-  /**
-   * No atual.
-   */
-  current: number | null;
-  /**
-   * O que mudou.
-   */
-  change: 'unchanged' | 'increased' | 'decreased' | 'added' | 'removed' | 'not_comparable';
-  /**
-   * Atual menos referência.
-   */
-  delta: number | null;
-  /**
-   * A variação em porcentagem da referência. `null` quando não se
-   * compara ou quando a referência é zero e o atual não (não há
-   * porcentagem de zero; o texto mostra `new`).
-   */
-  percent: number | null;
 }
 /**
  * `history.clean`.
@@ -7279,7 +6698,9 @@ export interface CleanOutcome {
   kept: number;
 }
 /**
- * `toolchain.info`.
+ * O que uma tela de ferramentas mostra: o `aurora tools` em dados. Nunca
+ * falha: um bundle que não abriu vira `found: false` com o erro
+ * ([`describe_error`]).
  */
 export interface ToolchainInfo {
   /**
@@ -7330,7 +6751,7 @@ export interface ToolchainInfo {
   /**
    * O Quartus Prime do sistema, se encontrado.
    */
-  quartus: Quartus1 | null;
+  quartus: Quartus | null;
   /**
    * A pasta declarada do Quartus não serve.
    */
@@ -7347,9 +6768,6 @@ export interface ToolchainInfo {
 }
 /**
  * Um componente instalado (`components/<nome>.json`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BundleComponent".
  */
 export interface BundleComponent {
   /**
@@ -7385,9 +6803,6 @@ export interface BundleComponent {
 }
 /**
  * Uma ferramenta do bundle: onde está, ou por que não está.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ToolStatus".
  */
 export interface ToolStatus {
   /**
@@ -7422,9 +6837,6 @@ export interface ToolStatus {
  * `/usr/bin` com as Command Line Tools do Xcode no macOS. Ou num diretório
  * declarado ([`SystemCompiler::in_dir`], e [`SystemCompiler::in_msys2`]
  * para um MSYS2 no Windows), que substitui o padrão.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SystemCompiler".
  */
 export interface SystemCompiler {
   /**
@@ -7451,9 +6863,6 @@ export interface SystemCompiler {
 }
 /**
  * Um executável do bundle cujo hash não bate com o manifesto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FileMismatch".
  */
 export interface FileMismatch {
   /**
@@ -7474,7 +6883,7 @@ export interface FileMismatch {
   actual: string | null;
 }
 /**
- * `experimental.list`, `experimental.set`.
+ * `experimental.list` e `experimental.set`.
  */
 export interface ExperimentalInfo {
   /**
@@ -7487,34 +6896,18 @@ export interface ExperimentalInfo {
   components: FeatureState[];
 }
 /**
- * O que o `fpga.json` guarda.
- */
-export interface FpgaConfig1 {
-  /**
-   * A placa ([`super::board()`]).
-   */
-  board: string;
-  /**
-   * O módulo que vai para a placa. Sem ele, o topo do projeto.
-   */
-  top?: string | null;
-  /**
-   * As ligações, na ordem do arquivo. Uma porta com vários sinais (uma
-   * saída que vai a mais de um lugar da placa) tem uma [`Link`] para cada.
-   */
-  connect?: {
-    [k: string]: LinkTargets | undefined;
-  };
-}
-/**
- * `fpga.check`.
+ * O `fpga.json` conferido: a placa, as ligações bit a bit e o topo da
+ * placa gerado.
  */
 export interface Prepared {
   /**
    * O `fpga.json`.
    */
   config: string;
-  resolved: Resolved1;
+  /**
+   * As ligações conferidas.
+   */
+  resolved: Resolved;
   /**
    * O Verilog do topo da placa ([`wrapper::generate`]).
    */
@@ -7526,41 +6919,8 @@ export interface Prepared {
   connections: Connection[];
 }
 /**
- * As ligações conferidas.
- */
-export interface Resolved1 {
-  board: Board1;
-  /**
-   * O módulo do topo.
-   */
-  top: string;
-  /**
-   * As portas do topo, na ordem da declaração.
-   */
-  ports: TopPort[];
-  /**
-   * As entradas do topo, com a origem de cada bit, do bit 0 em diante.
-   */
-  inputs: PortDrive[];
-  /**
-   * Os sinais de saída da placa usados, com a porta que dirige cada bit.
-   */
-  board_outputs: SignalDrive[];
-  /**
-   * Os sinais de entrada da placa usados, na ordem em que aparecem.
-   */
-  board_inputs: string[];
-  /**
-   * As portas ligadas a um clock da placa.
-   */
-  clocks: Clock[];
-  /**
-   * Os ajustes feitos: larguras completadas ou cortadas, entradas soltas.
-   */
-  notes: string[];
-}
-/**
- * `fpga.status`.
+ * O arquivo de gravação da placa do `fpga.json`: se existe e, se existe,
+ * por que não descreve o projeto de agora ([`bitstream_state`]).
  */
 export interface BitstreamState {
   /**
@@ -7582,10 +6942,16 @@ export interface BitstreamState {
   reasons: string[];
 }
 /**
- * `update.check`, `update.apply`.
+ * O relatório do `aurora update` (`docs/schema/update.json`).
  */
 export interface UpdateReport {
+  /**
+   * A AURORA: este e o da última release.
+   */
   aurora: AuroraVersions;
+  /**
+   * O bundle de ferramentas: o instalado e o da última release.
+   */
   bundle: BundleVersions;
   /**
    * Cada componente instalado, na ordem do manifesto do bundle. Vazio sem
@@ -7600,7 +6966,7 @@ export interface UpdateReport {
   /**
    * O que o comando fez.
    */
-  action: 'checked' | 'up_to_date' | 'updated' | 'wizard_opened';
+  action: UpdateAction;
   /**
    * Como atualizou; `null` quando não atualizou.
    */
@@ -7612,7 +6978,7 @@ export interface UpdateReport {
   changes: UpdateChanges | null;
 }
 /**
- * A AURORA: este e o da última release.
+ * As versões da AURORA em `aurora update`.
  */
 export interface AuroraVersions {
   /**
@@ -7629,7 +6995,7 @@ export interface AuroraVersions {
   newer: boolean;
 }
 /**
- * O bundle de ferramentas: o instalado e o da última release.
+ * As versões do bundle em `aurora update`.
  */
 export interface BundleVersions {
   /**
@@ -7648,9 +7014,6 @@ export interface BundleVersions {
 }
 /**
  * Um componente instalado em `aurora update`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ComponentVersions".
  */
 export interface ComponentVersions {
   /**
@@ -7689,9 +7052,6 @@ export interface ComponentVersions {
 }
 /**
  * O que a atualização por componentes trocou.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "UpdateChanges".
  */
 export interface UpdateChanges {
   /**
@@ -7713,7 +7073,7 @@ export interface UpdateChanges {
   removed: number;
 }
 /**
- * `install.add`.
+ * `aurora install` (`docs/schema/install.json`).
  */
 export interface InstallReport {
   /**
@@ -7730,7 +7090,7 @@ export interface InstallReport {
   added: string[];
 }
 /**
- * `learn.check`.
+ * O resultado de uma rodada de correção (e do `learn.check` do protocolo).
  */
 export interface LearnCheckOutcome {
   /**
@@ -7748,7 +7108,8 @@ export interface LearnCheckOutcome {
   total: number;
 }
 /**
- * `learn.tracks`.
+ * De onde vêm as trilhas e quais há (o resultado do `learn.tracks` do
+ * protocolo).
  */
 export interface LearnTracks {
   /**
@@ -7761,7 +7122,9 @@ export interface LearnTracks {
   tracks: string[];
 }
 /**
- * `learn.status`, `learn.init`, `learn.set_current`.
+ * A pasta de exercícios como uma interface a mostra: a trilha, os
+ * capítulos com os enunciados e o que o aluno já fez
+ * ([`Workspace::snapshot`]). É o resultado do `learn.status` do protocolo.
  */
 export interface WorkspaceSnapshot {
   /**
@@ -7803,9 +7166,6 @@ export interface WorkspaceSnapshot {
 }
 /**
  * Um capítulo de [`WorkspaceSnapshot`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ChapterSnapshot".
  */
 export interface ChapterSnapshot {
   /**
@@ -7827,9 +7187,6 @@ export interface ChapterSnapshot {
 }
 /**
  * Um exercício de [`WorkspaceSnapshot`], com o que o aluno já fez.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ExerciseSnapshot".
  */
 export interface ExerciseSnapshot {
   /**
@@ -7874,7 +7231,7 @@ export interface ExerciseSnapshot {
   solution: string | null;
 }
 /**
- * `git.status`.
+ * `git.status`: o git da máquina e o repositório do projeto.
  */
 export interface GitStatus {
   /**
@@ -7888,9 +7245,6 @@ export interface GitStatus {
 }
 /**
  * O estado de um repositório.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RepositoryStatus".
  */
 export interface RepositoryStatus {
   /**
@@ -7907,6 +7261,9 @@ export interface RepositoryStatus {
    * vazia quando o projeto é o topo.
    */
   prefix: string;
+  /**
+   * O ramo atual.
+   */
   branch: BranchState;
   /**
    * Os arquivos com mudança em relação ao último commit, primeiro os de
@@ -7933,7 +7290,7 @@ export interface RepositoryStatus {
   operation: Operation | null;
 }
 /**
- * O ramo atual.
+ * O ramo atual e a relação com o remoto.
  */
 export interface BranchState {
   /**
@@ -7965,9 +7322,6 @@ export interface BranchState {
 }
 /**
  * Um arquivo com mudança.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ChangedFile".
  */
 export interface ChangedFile {
   /**
@@ -7982,15 +7336,7 @@ export interface ChangedFile {
    * A mudança em relação ao último commit, juntando o que já foi
    * preparado (o índice) e o que não foi.
    */
-  change:
-    | 'added'
-    | 'untracked'
-    | 'modified'
-    | 'deleted'
-    | 'renamed'
-    | 'copied'
-    | 'type_changed'
-    | 'conflicted';
+  change: Change2;
   /**
    * Tem mudança preparada no índice (por um `git add` no terminal).
    */
@@ -8006,9 +7352,6 @@ export interface ChangedFile {
 }
 /**
  * Nome e e-mail de quem faz o commit.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Identity".
  */
 export interface Identity {
   /**
@@ -8022,9 +7365,6 @@ export interface Identity {
 }
 /**
  * Um remoto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Remote".
  */
 export interface Remote {
   /**
@@ -8042,9 +7382,6 @@ export interface Remote {
 }
 /**
  * Um repositório do GitHub.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "GitHubRepository".
  */
 export interface GitHubRepository {
   /**
@@ -8057,7 +7394,7 @@ export interface GitHubRepository {
   name: string;
 }
 /**
- * `git.read_file`.
+ * `git.read_file`: o conteúdo de um arquivo numa versão.
  */
 export interface FileVersion {
   /**
@@ -8082,7 +7419,7 @@ export interface FileVersion {
   text: string | null;
 }
 /**
- * `git.commit`.
+ * `git.commit`: o commit criado.
  */
 export interface CommitResult {
   /**
@@ -8103,7 +7440,7 @@ export interface CommitResult {
   branch: string | null;
 }
 /**
- * `git.discard`.
+ * `git.discard`: o que foi descartado.
  */
 export interface DiscardResult {
   /**
@@ -8117,7 +7454,7 @@ export interface DiscardResult {
   trashed: string[];
 }
 /**
- * `git.init`.
+ * `git.init`: o repositório criado.
  */
 export interface InitResult {
   /**
@@ -8134,7 +7471,7 @@ export interface InitResult {
   ignored: string[];
 }
 /**
- * `git.log`.
+ * `git.log`: uma página do histórico do ramo atual.
  */
 export interface GitLog {
   /**
@@ -8148,9 +7485,6 @@ export interface GitLog {
 }
 /**
  * Um commit do histórico.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CommitSummary".
  */
 export interface CommitSummary {
   /**
@@ -8195,7 +7529,7 @@ export interface CommitSummary {
   local: boolean;
 }
 /**
- * `git.commit_files`.
+ * `git.commit_files`: os arquivos que um commit mudou.
  */
 export interface CommitFiles {
   /**
@@ -8214,9 +7548,6 @@ export interface CommitFiles {
 }
 /**
  * Um arquivo mudado por um commit.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CommitFile".
  */
 export interface CommitFile {
   /**
@@ -8230,18 +7561,10 @@ export interface CommitFile {
   /**
    * A mudança.
    */
-  change:
-    | 'added'
-    | 'untracked'
-    | 'modified'
-    | 'deleted'
-    | 'renamed'
-    | 'copied'
-    | 'type_changed'
-    | 'conflicted';
+  change: Change2;
 }
 /**
- * `git.branches`.
+ * `git.branches`: os ramos.
  */
 export interface Branches {
   /**
@@ -8259,9 +7582,6 @@ export interface Branches {
 }
 /**
  * Um ramo local.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LocalBranch".
  */
 export interface LocalBranch {
   /**
@@ -8291,9 +7611,6 @@ export interface LocalBranch {
 }
 /**
  * Um ramo remoto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RemoteBranch".
  */
 export interface RemoteBranch {
   /**
@@ -8314,7 +7631,7 @@ export interface RemoteBranch {
   time: number;
 }
 /**
- * `git.fetch`, `git.pull`, `git.push`.
+ * `git.fetch`, `git.pull` e `git.push`: o que foi feito com o remoto.
  */
 export interface SyncResult {
   /**
@@ -8336,9 +7653,6 @@ export interface SyncResult {
 }
 /**
  * A conta do GitHub conectada.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Account".
  */
 export interface Account {
   /**
@@ -8374,7 +7688,7 @@ export interface Account {
   saved: boolean;
 }
 /**
- * `github.login_start`.
+ * O código do fluxo de dispositivo, de [`login_start`].
  */
 export interface DeviceCode {
   /**
@@ -8400,1555 +7714,7 @@ export interface DeviceCode {
   interval: number;
 }
 /**
- * A conta do GitHub conectada.
- */
-export interface Account1 {
-  /**
-   * O nome de usuário (`octocat`).
-   */
-  login: string;
-  /**
-   * O identificador numérico.
-   */
-  id: number;
-  /**
-   * O nome, se a pessoa preencheu.
-   */
-  name: string | null;
-  /**
-   * A foto.
-   */
-  avatar_url: string;
-  /**
-   * A página do perfil.
-   */
-  html_url: string;
-  /**
-   * O e-mail para os commits que o GitHub liga à conta sem expor o
-   * e-mail real (`123+octocat@users.noreply.github.com`).
-   */
-  commit_email: string;
-  /**
-   * O gerenciador de credenciais do git guardou o token: o login vale
-   * depois de fechar a AURORA, e o `git push` do terminal também o usa.
-   * Falso quando o git desta máquina não tem gerenciador de credenciais.
-   */
-  saved: boolean;
-}
-/**
- * O que `initialize` devolve.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ServerInfo".
- */
-export interface ServerInfo1 {
-  /**
-   * A versão da AURORA.
-   */
-  aurora: string;
-  /**
-   * A versão do protocolo ([`PROTOCOL_VERSION`]).
-   */
-  protocol: number;
-  /**
-   * A pasta da instalação da AURORA, quando o servidor é o `aurora`
-   * instalado.
-   */
-  prefix: string | null;
-  /**
-   * Cada recurso experimental e se está ligado.
-   */
-  experimental: {
-    [k: string]: boolean | undefined;
-  };
-  /**
-   * Os métodos que este servidor atende.
-   */
-  methods: string[];
-}
-/**
- * O projeto inteiro, como uma interface o mostra. Só lê o disco.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ProjectStatus".
- */
-export interface ProjectStatus1 {
-  /**
-   * O nome do projeto (o do `.spf`).
-   */
-  name: string;
-  /**
-   * O `.spf`.
-   */
-  spf: string;
-  /**
-   * A pasta do projeto.
-   */
-  root: string;
-  /**
-   * Os módulos registrados (sintetizáveis), na ordem do `.spf`.
-   */
-  synthesizable: ProjectFile[];
-  /**
-   * Os testbenches registrados, na ordem do `.spf`.
-   */
-  testbenches: ProjectFile[];
-  /**
-   * O arquivo de topo, se escolhido.
-   */
-  top_level: string | null;
-  /**
-   * O módulo de topo, quando dá para saber: o `topLevelModule` do `.spf`,
-   * o único módulo do arquivo de topo ou o que tem o nome dele.
-   */
-  top_module: string | null;
-  /**
-   * Por que o módulo de topo não dá para saber (arquivo com vários
-   * módulos, nenhum com o nome dele).
-   */
-  top_module_error: ErrorInfo | null;
-  /**
-   * O testbench que a simulação do projeto roda.
-   */
-  selected_testbench: string | null;
-  /**
-   * O módulo desse testbench.
-   */
-  testbench_module: string | null;
-  /**
-   * A escolha de sinais da onda desse testbench (`wave/<testbench>.json`);
-   * vazia, a onda grava todos os sinais.
-   */
-  wave_selection: string[];
-  /**
-   * Os `.v` e `.sv` da pasta que não estão registrados, e os `.py` com
-   * `@cocotb.test`.
-   */
-  unregistered: string[];
-  /**
-   * Os processadores SAPHO, na ordem do `.spf`.
-   */
-  processors: ProcessorStatus[];
-  /**
-   * A onda da simulação do projeto, se já existe no disco.
-   */
-  waveform: string | null;
-  /**
-   * Os Verilog conhecidos que podem ser o topo: os registrados, o gerado
-   * de cada processador e os de fora do `.spf`, menos os com nome de
-   * testbench e os testbenches cocotb (a regra de
-   * [`Project::set_top_level`]).
-   */
-  top_candidates: string[];
-  /**
-   * O que está estranho no `.spf` sem impedir de abrir
-   * ([`Project::issues`]).
-   */
-  issues: ProjectIssue[];
-  /**
-   * Os fluxos gravam relatório neste projeto: a chave do histórico
-   * ([`history::recording`](crate::history::recording)).
-   */
-  reports_enabled: boolean;
-}
-/**
- * Os arquivos que o build de um processador gera, pelo papel. Só entram os
- * que existem.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "GeneratedFiles".
- */
-export interface GeneratedFiles1 {
-  /**
-   * `<nome>.v`: o processador em Verilog, um módulo do design.
-   */
-  verilog: string | null;
-  /**
-   * `<nome>_tb.v`: o testbench que o `asmcomp` gera.
-   */
-  testbench: string | null;
-  /**
-   * `<nome>.asm`: o assembly que o compilador gera.
-   */
-  assembly: string | null;
-  /**
-   * `*.mif`: as memórias de dados e de instruções.
-   */
-  memories: string[];
-  /**
-   * As tabelas e os logs do YANC (`prog_log.txt`, `src_lines.txt`,
-   * `trad_opcode.txt`, `app_log.txt`, `pc_<nome>_mem.txt`); as saídas da
-   * simulação (`output_<n>.txt`, `toma_<n>.txt`) ficam de fora.
-   */
-  intermediates: string[];
-}
-/**
- * `project.remove`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RemoveOutcome".
- */
-export interface RemoveOutcome1 {
-  /**
-   * Tirados do projeto (continuam no disco).
-   */
-  removed: string[];
-  /**
-   * Pedidos, mas que não estavam no projeto.
-   */
-  not_registered: string[];
-}
-/**
- * `project.top`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "TopOutcome".
- */
-export interface TopOutcome1 {
-  /**
-   * O arquivo de topo, se escolhido.
-   */
-  top_level: string | null;
-  /**
-   * O módulo de topo.
-   */
-  module: string | null;
-  /**
-   * Por que não dá para saber o módulo de um arquivo de topo escolhido.
-   */
-  module_error: ErrorInfo | null;
-}
-/**
- * O que [`Project::convert_layout`] fez.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LayoutConversion".
- */
-export interface LayoutConversion1 {
-  /**
-   * Os processadores que tinham a estrutura antiga, na ordem do `.spf`.
-   */
-  processors: string[];
-  /**
-   * O que mudou de lugar.
-   */
-  moved: ConvertedPath[];
-  /**
-   * O que ficou onde estava, com o motivo.
-   */
-  skipped: SkippedPath[];
-  /**
-   * Os fontes que perderam a linha do nome (`#PRNAME`, `#pragma yanc
-   * prname`).
-   */
-  name_lines: RemovedNameLine[];
-  /**
-   * Os processadores cujo nome não serve mais: na 7.1 ele vira o módulo
-   * Verilog, e o YANC recusa um fonte com esse nome.
-   */
-  invalid_names: string[];
-  /**
-   * As subpastas antigas que ficaram com algo que não foi movido (o que o
-   * sistema deixa sozinho numa pasta, como o `.DS_Store`, não conta).
-   */
-  remaining_dirs: string[];
-}
-/**
- * `project.check_name` e `processor.check_name`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "NameCheck".
- */
-export interface NameCheck1 {
-  /**
-   * O nome serve.
-   */
-  ok: boolean;
-  /**
-   * Por que não serve (`invalid_name`).
-   */
-  error: ErrorInfo | null;
-}
-/**
- * Um processador do projeto, com todos os caminhos já absolutos.
- *
- * Os valores de simulação (`frequency_mhz`, `clocks`, `show_arrays`) vêm do
- * `.spf` (`clk`, `numClocks`, `showArrays`) ou dos padrões da AURORA
- * ([`DEFAULT_FREQUENCY_MHZ`], [`DEFAULT_CLOCKS`], `false`). Para mudá-los
- * só num build, use [`BuildOptions`](crate::BuildOptions).
- *
- * A linguagem é resolvida como na AURORA: `language` declarada no `.spf`;
- * senão a extensão de `sourceFile`/`cmmFile`; senão o arquivo que existir na
- * pasta do processador (`<nome>.cmm` antes de `<nome>.cpp`); senão C±.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Processor".
- */
-export interface Processor1 {
-  /**
-   * O nome: a pasta, o nome do fonte, o módulo Verilog e os arquivos
-   * gerados.
-   */
-  name: string;
-  /**
-   * A linguagem do fonte.
-   */
-  language: 'cmm' | 'cpp';
-  /**
-   * `<raiz>/<nome>`: o fonte e os arquivos que a pessoa escreve (os que
-   * inicializam arrays, `input_<n>.txt`, `cade_<n>.txt`, os cabeçalhos
-   * do C).
-   */
-  dir: string;
-  /**
-   * O programa-fonte, `<dir>/<nome>.cmm` ou `.cpp`.
-   */
-  source: string;
-  /**
-   * `<dir>/<nome>`, a pasta de saída do YANC (`-o`): o `.asm`, o Verilog,
-   * as memórias, o testbench, as tabelas da onda e as saídas da
-   * simulação, que roda nela.
-   */
-  output_dir: string;
-  /**
-   * `<raiz>/.aurora8/Temp/<nome>`: o que só a AURORA usa (o `.vvp`, o modelo do
-   * Verilator, a cópia instrumentada do testbench, a trava de execução).
-   */
-  temp_dir: string;
-  /**
-   * Frequência de operação em MHz (`-f` do `asmcomp`).
-   */
-  frequency_mhz: number;
-  /**
-   * Clocks a simular (`-c` do `asmcomp`, vai para o testbench).
-   */
-  clocks: number;
-  /**
-   * Exporta cada elemento de array como um sinal da onda
-   * (`--wave-arrays` do `cmmcomp`).
-   */
-  show_arrays: boolean;
-}
-/**
- * `processor.remove`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ProcessorRemoval".
- */
-export interface ProcessorRemoval1 {
-  removed: RemovedProcessor1;
-  /**
-   * A pasta foi para a lixeira do sistema.
-   */
-  trashed: boolean;
-}
-/**
- * `wave.layout`: o que um visualizador próprio precisa para mostrar a
- * onda com o layout da AURORA.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveLayoutInfo".
- */
-export interface WaveLayoutInfo1 {
-  /**
-   * O layout dos processadores SAPHO, gerado da onda; `None` sem
-   * processador.
-   */
-  layout: WaveLayout | null;
-  /**
-   * O layout salvo no projeto da onda (`wave/<testbench>.surf.ron`), onde
-   * o Surfer salva (Ctrl+S): o do usuário, se ele salvou depois da última
-   * geração, senão o gerado agora; `None` numa onda fora de projeto.
-   */
-  saved: SavedLayout | null;
-  /**
-   * Por que o layout não foi gerado (a onda abre sem ele).
-   */
-  layout_error: string | null;
-  /**
-   * Os comandos do Surfer de um exercício do `aurora learn` (o
-   * `.aurora-learn/wave.sucl` ao lado da onda), quando a onda é de um.
-   */
-  exercise_layout: string | null;
-}
-/**
- * Um módulo e as portas dele, na ordem da declaração.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ModuleInterface".
- */
-export interface ModuleInterface1 {
-  /**
-   * Nome do módulo.
-   */
-  name: string;
-  /**
-   * O arquivo que o declara.
-   */
-  file: string;
-  /**
-   * As portas.
-   */
-  ports: Port[];
-}
-/**
- * A placa virtual compilada e rodada: a compilação e, se ela deu certo,
- * como a execução terminou.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BoardRun".
- */
-export interface BoardRun1 {
-  build: BoardBuild;
-  /**
-   * Como a execução terminou; `None` se a compilação falhou.
-   */
-  outcome: SessionOutcome | null;
-}
-/**
- * O resultado de [`build`]: a placa e o executável, ou os erros do
- * Verilator e do compilador C++.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BoardBuild".
- */
-export interface BoardBuild1 {
-  /**
-   * Como terminou. `failed` é Verilog (ou ligação) que não compila.
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * O passo que falhou, quando for o caso (`verilate`).
-   */
-  failed_step: Step | null;
-  /**
-   * Os passos rodados, com o comando e a saída.
-   */
-  steps: StepReport[];
-  /**
-   * As mensagens do YANC, do Verilator e do compilador.
-   */
-  diagnostics: Diagnostic[];
-  /**
-   * Os processadores SAPHO compilados antes da placa, os desatualizados
-   * ([`crate::Processor::is_out_of_date`]); vazio quando todos estavam em
-   * dia.
-   */
-  processors: BuildResult[];
-  /**
-   * A placa virtual do projeto; `None` quando um processador não compilou,
-   * antes de o topo poder ser lido.
-   */
-  layout: BoardLayout1 | null;
-  /**
-   * O executável, se a compilação deu certo.
-   */
-  executable: string | null;
-  /**
-   * Quanto levou, em milissegundos.
-   */
-  duration_ms: number;
-}
-/**
- * O resultado de um fluxo. Os campos de uma fase que não rodou ficam `None`
- * ou vazios.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FlowOutcome".
- */
-export interface FlowOutcome1 {
-  /**
-   * O fluxo ([`FlowRequest::name`]).
-   */
-  flow: string;
-  /**
-   * O comando equivalente ([`FlowOptions::command`]).
-   */
-  command: string;
-  /**
-   * Como terminou: o pior entre as fases que rodaram. `Cancelled` se o
-   * cancelamento foi pedido; `TimedOut` se a simulação estourou o prazo;
-   * `Failed` se alguma fase falhou (inclusive um build de `Build`, que
-   * compila todos); senão `Succeeded`.
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * `status == Succeeded`.
-   */
-  succeeded: boolean;
-  /**
-   * Os builds feitos antes (ou o próprio build).
-   */
-  builds: BuildResult[];
-  /**
-   * O que esses builds geraram e entrou no `.spf` agora.
-   */
-  registered: AddedFile[];
-  /**
-   * O resultado da verificação.
-   */
-  check: CheckResult | null;
-  /**
-   * Com `lint`, o componente do Verilator que falta quando nenhum passo
-   * dele rodou: para a interface sugerir a instalação.
-   */
-  lint_missing: string | null;
-  /**
-   * A hierarquia.
-   */
-  hierarchy: HierarchyResult | null;
-  /**
-   * Na hierarquia sem processador: os processadores com fonte e sem
-   * build, que ficaram de fora.
-   */
-  not_built: string[];
-  /**
-   * O resultado da simulação.
-   */
-  simulation: SimulationResult | null;
-  /**
-   * Os valores de cada porta de saída do processador simulado (só com
-   * processador e sucesso), até [`FlowOptions::port_values_limit`] por
-   * porta.
-   */
-  outputs: FlowPortValues[];
-  /**
-   * O resultado da síntese.
-   */
-  synthesis: SynthesisResult | null;
-  /**
-   * O resultado do esquemático.
-   */
-  schematic: SchematicResult | null;
-  /**
-   * Por que o esquemático não foi desenhado depois da síntese (o módulo
-   * pedido não está no netlist, `module_not_found`); a síntese vale.
-   */
-  schematic_error: ErrorInfo | null;
-  /**
-   * O HTML do RTL viewer, gravado ao lado do netlist.
-   */
-  rtl_viewer: string | null;
-  /**
-   * Por que o RTL viewer não saiu (a síntese vale).
-   */
-  rtl_viewer_error: ErrorInfo | null;
-  /**
-   * A onda aberta no surfer-aurora.
-   */
-  wave: WaveOpened | null;
-  /**
-   * Por que a onda não abriu (a simulação vale).
-   */
-  wave_error: ErrorInfo | null;
-  /**
-   * O relatório gravado no histórico (`run-000042`). Vazio também quando
-   * a rodada não grava ([`FlowOptions::report`] e a chave do projeto),
-   * sem `report_error`.
-   */
-  report: string | null;
-  /**
-   * Por que o relatório não foi gravado (o fluxo não falha por isso).
-   */
-  report_error: string | null;
-  /**
-   * A compilação para a placa.
-   */
-  fpga: FpgaBuildResult | null;
-  /**
-   * A gravação na placa.
-   */
-  fpga_program: FpgaProgramResult | null;
-  /**
-   * A correção de um exercício (`learn`): o `Grade` do aurora-learn, em
-   * JSON (o core não conhece o tipo).
-   */
-  learn: {
-    [k: string]: unknown | undefined;
-  };
-}
-/**
- * O fim do watch.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WatchSummary".
- */
-export interface WatchSummary1 {
-  /**
-   * Quantas rodadas começaram.
-   */
-  runs: number;
-  /**
-   * Como terminou a última rodada que foi até o fim
-   * ([`WatchEvent::RunFinished`]); vazio se nenhuma foi.
-   */
-  last: Status | null;
-}
-/**
- * A árvore de sinais do testbench do projeto, para escolher o que a onda
- * grava ([`wave_signals`]).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveSignals".
- */
-export interface WaveSignals1 {
-  /**
-   * O testbench elaborado (o da simulação do projeto).
-   */
-  testbench: string;
-  /**
-   * O módulo do testbench: a raiz da árvore e o nome dos arquivos em
-   * `wave/`.
-   */
-  module: string;
-  /**
-   * A árvore, a partir do módulo do testbench. `None` quando a elaboração
-   * falhou (os erros em `diagnostics`).
-   */
-  root: SignalScope | null;
-  /**
-   * A escolha gravada; vazia: a simulação grava todos os sinais.
-   */
-  selection: string[];
-  /**
-   * Onde a escolha fica (`wave/<módulo>.json`), exista ou não.
-   */
-  selection_file: string;
-  /**
-   * Itens da escolha que a árvore não tem (um sinal renomeado, um módulo
-   * que saiu): a simulação os deixa de fora.
-   */
-  unknown: string[];
-  /**
-   * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * A elaboração (`iverilog`).
-   */
-  steps: StepReport[];
-  /**
-   * Os erros e avisos da elaboração.
-   */
-  diagnostics: Diagnostic[];
-  /**
-   * Quanto levou, em milissegundos.
-   */
-  duration_ms: number;
-}
-/**
- * A escolha de sinais depois da mudança.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveChoiceOutcome".
- */
-export interface WaveChoiceOutcome1 {
-  /**
-   * O módulo do testbench do projeto.
-   */
-  testbench: string;
-  /**
-   * O arquivo da escolha (`wave/<testbench>.json`); `None` quando ela
-   * ficou vazia e o arquivo saiu: a onda grava todos os sinais.
-   */
-  file: string | null;
-  /**
-   * A escolha; vazia, todos os sinais.
-   */
-  selection: string[];
-}
-/**
- * `history.show`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ReportView".
- */
-export interface ReportView1 {
-  /**
-   * O identificador (`run-000042`).
-   */
-  id: string;
-  /**
-   * O `report.txt`.
-   */
-  path: string;
-  record: RunRecord;
-  /**
-   * O `report.txt`, sem mudança.
-   */
-  text: string;
-}
-/**
- * Um relatório guardado: o que a comparação e a lista usam. O texto fica ao
- * lado, em `report.txt` ([`report_text`]).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RunRecord".
- */
-export interface RunRecord1 {
-  /**
-   * O formato ([`RECORD_SCHEMA`]).
-   */
-  schema: number;
-  /**
-   * O identificador (`run-000042`).
-   */
-  id: string;
-  metadata: RunMetadata;
-  /**
-   * As estatísticas do Yosys, quando houve síntese e o Yosys as gravou.
-   */
-  synthesis: SynthesisStatistics | null;
-  /**
-   * Os tempos da simulação, quando houve simulação.
-   */
-  simulation: SimulationTimings | null;
-}
-/**
- * O contexto de uma operação guardada.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RunMetadata".
- */
-export interface RunMetadata3 {
-  /**
-   * Quando terminou, em UTC (`2026-10-03T21:04:05Z`).
-   */
-  timestamp: string;
-  /**
-   * O comando.
-   */
-  command: string;
-  /**
-   * Como uma operação terminou. Em JSON, em `snake_case` (`"succeeded"`).
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * Quanto levou, do começo ao fim, em milissegundos.
-   */
-  duration_ms: number;
-  /**
-   * A versão que gravou. `lace_version` nos relatórios gravados pelo
-   * Lace, que a `.lace` levada para a `.aurora8` traz.
-   */
-  aurora_version: string;
-  /**
-   * O que identifica o projeto: um hash da raiz dele. Relatórios de
-   * projetos diferentes não se comparam.
-   */
-  project: string;
-  /**
-   * O nome do projeto.
-   */
-  project_name: string;
-  /**
-   * O bundle de ferramentas (`2026.09.29`) e a plataforma.
-   */
-  bundle: string;
-  /**
-   * `linux-x64`, `darwin-arm64`, `windows-x64`.
-   */
-  platform: string;
-  /**
-   * O módulo de topo: o da síntese, ou o testbench simulado, ou o topo do
-   * projeto.
-   */
-  top: string | null;
-  /**
-   * O contexto da síntese, quando houve.
-   */
-  synthesis: SynthesisContext | null;
-  /**
-   * O contexto da simulação, quando houve.
-   */
-  simulation: SimulationContext | null;
-  environment: Environment;
-}
-/**
- * A máquina onde a operação rodou. O que o sistema não informa sem rodar
- * outro programa fica `null`: a AURORA só lê arquivos do sistema (no Linux,
- * `/proc` e `/etc/os-release`) e o `uname`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Environment".
- */
-export interface Environment1 {
-  /**
-   * O nome da máquina.
-   */
-  hostname: string | null;
-  /**
-   * `linux`, `macos`, `windows`.
-   */
-  os: string;
-  /**
-   * O nome da distribuição (Linux).
-   */
-  os_name: string | null;
-  /**
-   * A versão do kernel (Linux e macOS).
-   */
-  kernel: string | null;
-  /**
-   * `x86_64`, `aarch64`.
-   */
-  arch: string;
-  /**
-   * O modelo do processador (Linux).
-   */
-  cpu_model: string | null;
-  /**
-   * Processadores lógicos disponíveis.
-   */
-  cpus: number | null;
-  /**
-   * A memória total, em bytes (Linux).
-   */
-  memory_bytes: number | null;
-  /**
-   * Hash do sistema, da arquitetura, do processador, do número de
-   * processadores e do nome da máquina: muda quando a máquina muda.
-   */
-  fingerprint: string;
-}
-/**
- * Dois relatórios comparados: o atual contra a referência.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RunComparison".
- */
-export interface RunComparison1 {
-  /**
-   * O relatório atual.
-   */
-  current_id: string;
-  current: RunMetadata1;
-  /**
-   * A referência.
-   */
-  baseline_id: string;
-  baseline: RunMetadata2;
-  /**
-   * A síntese comparada; `null` se os dois não têm estatísticas do mesmo
-   * topo.
-   */
-  synthesis: SynthesisComparison | null;
-  /**
-   * A simulação comparada; `null` se os dois não têm tempos do mesmo
-   * simulador e testbench.
-   */
-  simulation: TimingComparison | null;
-  /**
-   * O que difere no contexto e pode explicar uma mudança (fontes,
-   * versões, máquina), em inglês, sem ponto final.
-   */
-  warnings: string[];
-}
-/**
- * Um número comparado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "MetricComparison".
- */
-export interface MetricComparison6 {
-  /**
-   * Na referência.
-   */
-  baseline: number | null;
-  /**
-   * No atual.
-   */
-  current: number | null;
-  /**
-   * O que mudou.
-   */
-  change: 'unchanged' | 'increased' | 'decreased' | 'added' | 'removed' | 'not_comparable';
-  /**
-   * Atual menos referência.
-   */
-  delta: number | null;
-  /**
-   * A variação em porcentagem da referência. `null` quando não se
-   * compara ou quando a referência é zero e o atual não (não há
-   * porcentagem de zero; o texto mostra `new`).
-   */
-  percent: number | null;
-}
-/**
- * `history.clean`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CleanOutcome".
- */
-export interface CleanOutcome1 {
-  /**
-   * Os apagados, do mais antigo para o mais novo.
-   */
-  removed: string[];
-  /**
-   * Quantos ficaram.
-   */
-  kept: number;
-}
-/**
- * O que uma tela de ferramentas mostra: o `aurora tools` em dados. Nunca
- * falha: um bundle que não abriu vira `found: false` com o erro
- * ([`describe_error`]).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ToolchainInfo".
- */
-export interface ToolchainInfo1 {
-  /**
-   * O bundle abriu.
-   */
-  found: boolean;
-  /**
-   * Por que não abriu.
-   */
-  error: ErrorInfo | null;
-  /**
-   * Como foi achado.
-   */
-  origin: Origin | null;
-  /**
-   * A pasta do bundle.
-   */
-  root: string | null;
-  /**
-   * A versão do bundle.
-   */
-  bundle: string | null;
-  /**
-   * A plataforma do bundle (`linux-x64`, `darwin-arm64`, `windows-x64`).
-   */
-  platform: string | null;
-  /**
-   * Os componentes instalados.
-   */
-  components: BundleComponent[];
-  /**
-   * Os componentes que a AURORA conhece e que não estão instalados.
-   */
-  not_installed: string[];
-  /**
-   * Cada ferramenta que a AURORA roda.
-   */
-  tools: ToolStatus[];
-  /**
-   * O compilador do Verilator: do sistema no Linux e no macOS, do bundle
-   * no Windows (`bundled`).
-   */
-  system_compiler: SystemCompiler | null;
-  /**
-   * O compilador declarado não serve.
-   */
-  compiler_error: ErrorInfo | null;
-  /**
-   * O Quartus Prime do sistema, se encontrado.
-   */
-  quartus: Quartus1 | null;
-  /**
-   * A pasta declarada do Quartus não serve.
-   */
-  quartus_error: ErrorInfo | null;
-  /**
-   * A CLI `aurora` da instalação.
-   */
-  aurora_cli: string | null;
-  /**
-   * O cliente web do Surfer (`surfer-aurora/web`), para a onda numa aba;
-   * `None` num bundle que não o traz.
-   */
-  surfer_web: string | null;
-}
-/**
- * `experimental.list` e `experimental.set`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ExperimentalInfo".
- */
-export interface ExperimentalInfo1 {
-  /**
-   * O `experimental.json`; `None` sem pasta de configuração.
-   */
-  path: string | null;
-  /**
-   * Cada recurso e se está ligado.
-   */
-  components: FeatureState[];
-}
-/**
- * O `fpga.json` conferido: a placa, as ligações bit a bit e o topo da
- * placa gerado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Prepared".
- */
-export interface Prepared1 {
-  /**
-   * O `fpga.json`.
-   */
-  config: string;
-  resolved: Resolved1;
-  /**
-   * O Verilog do topo da placa ([`wrapper::generate`]).
-   */
-  board_top: string;
-  /**
-   * Cada ligação como texto ([`wrapper::connections`]): cada entrada do
-   * topo e cada sinal de saída da placa usado, com o que o dirige.
-   */
-  connections: Connection[];
-}
-/**
- * O arquivo de gravação da placa do `fpga.json`: se existe e, se existe,
- * por que não descreve o projeto de agora ([`bitstream_state`]).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BitstreamState".
- */
-export interface BitstreamState1 {
-  /**
-   * A placa (o `id`).
-   */
-  board: string;
-  /**
-   * O `.sof`, se a placa já foi compilada.
-   */
-  bitstream: string | null;
-  /**
-   * Quando o `.sof` foi gravado, em milissegundos desde 1970.
-   */
-  built_at_ms: number | null;
-  /**
-   * Por que o `.sof` não serve para gravar, uma razão por item: vazio
-   * com `bitstream`, ele descreve o projeto de agora.
-   */
-  reasons: string[];
-}
-/**
- * O relatório do `aurora update` (`docs/schema/update.json`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "UpdateReport".
- */
-export interface UpdateReport1 {
-  aurora: AuroraVersions;
-  bundle: BundleVersions;
-  /**
-   * Cada componente instalado, na ordem do manifesto do bundle. Vazio sem
-   * bundle.
-   */
-  components: ComponentVersions[];
-  /**
-   * A pasta da instalação; `null` se este `aurora` não foi instalado pelo
-   * instalador (um build em `target/`, por exemplo).
-   */
-  prefix: string | null;
-  /**
-   * O que o comando fez.
-   */
-  action: 'checked' | 'up_to_date' | 'updated' | 'wizard_opened';
-  /**
-   * Como atualizou; `null` quando não atualizou.
-   */
-  method: UpdateMethod | null;
-  /**
-   * O que a atualização por componentes trocou, ou vai trocar com
-   * `--check --from`; `null` quando ela não rodou.
-   */
-  changes: UpdateChanges | null;
-}
-/**
- * As versões da AURORA em `aurora update`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "AuroraVersions".
- */
-export interface AuroraVersions1 {
-  /**
-   * A versão deste `aurora`.
-   */
-  installed: string;
-  /**
-   * A versão da última release no GitHub.
-   */
-  latest: string;
-  /**
-   * `latest` é mais nova que `installed`.
-   */
-  newer: boolean;
-}
-/**
- * As versões do bundle em `aurora update`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BundleVersions".
- */
-export interface BundleVersions1 {
-  /**
-   * O bundle instalado; `null` sem bundle.
-   */
-  installed: string | null;
-  /**
-   * O bundle da última release; `null` se o `bundle/versions.json` dela
-   * não pôde ser lido.
-   */
-  latest: string | null;
-  /**
-   * `latest` é mais novo que `installed`.
-   */
-  newer: boolean;
-}
-/**
- * `aurora install` (`docs/schema/install.json`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "InstallReport".
- */
-export interface InstallReport1 {
-  /**
-   * A pasta da instalação.
-   */
-  prefix: string;
-  /**
-   * Os aplicativos do bundle instalados agora.
-   */
-  components: string[];
-  /**
-   * Os que entraram nesta chamada (com os que eles exigem).
-   */
-  added: string[];
-}
-/**
- * O resultado de uma rodada de correção (e do `learn.check` do protocolo).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LearnCheckOutcome".
- */
-export interface LearnCheckOutcome1 {
-  /**
-   * A correção de cada exercício pedido, na ordem; termina no primeiro
-   * cancelado.
-   */
-  results: Grade[];
-  /**
-   * Quantos exercícios da trilha estão resolvidos depois da rodada.
-   */
-  solved: number;
-  /**
-   * Quantos exercícios a trilha tem.
-   */
-  total: number;
-}
-/**
- * De onde vêm as trilhas e quais há (o resultado do `learn.tracks` do
- * protocolo).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LearnTracks".
- */
-export interface LearnTracks1 {
-  /**
-   * A pasta das trilhas.
-   */
-  dir: string;
-  /**
-   * As trilhas dela.
-   */
-  tracks: string[];
-}
-/**
- * A pasta de exercícios como uma interface a mostra: a trilha, os
- * capítulos com os enunciados e o que o aluno já fez
- * ([`Workspace::snapshot`]). É o resultado do `learn.status` do protocolo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WorkspaceSnapshot".
- */
-export interface WorkspaceSnapshot1 {
-  /**
-   * A pasta de exercícios.
-   */
-  root: string;
-  /**
-   * A trilha (`verilog`).
-   */
-  track: string;
-  /**
-   * O título da trilha.
-   */
-  title: string;
-  /**
-   * As boas-vindas, em markdown.
-   */
-  welcome: string;
-  /**
-   * A mensagem do fim, em markdown.
-   */
-  farewell: string | null;
-  /**
-   * Os capítulos, na ordem.
-   */
-  chapters: ChapterSnapshot[];
-  /**
-   * O exercício atual.
-   */
-  current: string;
-  /**
-   * Quantos resolvidos.
-   */
-  solved: number;
-  /**
-   * Quantos exercícios.
-   */
-  total: number;
-}
-/**
- * `git.status`: o git da máquina e o repositório do projeto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "GitStatus".
- */
-export interface GitStatus1 {
-  /**
-   * A versão do git (`2.54.0.windows.1`).
-   */
-  version: string;
-  /**
-   * O repositório que contém o projeto; `None` fora de repositório.
-   */
-  repository: RepositoryStatus | null;
-}
-/**
- * O ramo atual e a relação com o remoto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BranchState".
- */
-export interface BranchState1 {
-  /**
-   * O nome; `None` com o HEAD fora de ramo.
-   */
-  name: string | null;
-  /**
-   * O commit atual; `None` num repositório ainda sem commit.
-   */
-  commit: string | null;
-  /**
-   * O ramo remoto que ele acompanha (`origin/main`); `None` se ainda não
-   * foi publicado.
-   */
-  upstream: string | null;
-  /**
-   * Commits locais que o remoto não tem.
-   */
-  ahead: number;
-  /**
-   * Commits do remoto que o local não tem (pelo último fetch).
-   */
-  behind: number;
-  /**
-   * O remoto para onde o ramo vai ao publicar: o configurado no ramo, o
-   * `origin` ou o único que houver.
-   */
-  remote: string | null;
-}
-/**
- * `git.read_file`: o conteúdo de um arquivo numa versão.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FileVersion".
- */
-export interface FileVersion1 {
-  /**
-   * O arquivo existe nessa versão.
-   */
-  exists: boolean;
-  /**
-   * O tamanho, em bytes.
-   */
-  size: number;
-  /**
-   * O conteúdo é binário (tem byte nulo no começo).
-   */
-  binary: boolean;
-  /**
-   * Passou de [`MAX_FILE_SIZE`](crate::MAX_FILE_SIZE) e não foi lido.
-   */
-  too_large: boolean;
-  /**
-   * O texto, quando existe, não é binário e não é grande demais.
-   */
-  text: string | null;
-}
-/**
- * `git.commit`: o commit criado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CommitResult".
- */
-export interface CommitResult1 {
-  /**
-   * O identificador completo.
-   */
-  oid: string;
-  /**
-   * O identificador curto.
-   */
-  short: string;
-  /**
-   * A primeira linha da mensagem.
-   */
-  summary: string;
-  /**
-   * O ramo; `None` com o HEAD fora de ramo.
-   */
-  branch: string | null;
-}
-/**
- * `git.discard`: o que foi descartado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "DiscardResult".
- */
-export interface DiscardResult1 {
-  /**
-   * Os arquivos que voltaram ao último commit ou saíram, relativos ao topo.
-   */
-  discarded: string[];
-  /**
-   * As versões descartadas que foram para a lixeira do sistema, de onde
-   * voltam: o caminho absoluto de cada uma, antes de ir.
-   */
-  trashed: string[];
-}
-/**
- * `git.init`: o repositório criado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "InitResult".
- */
-export interface InitResult1 {
-  /**
-   * A pasta do repositório (a do projeto).
-   */
-  top: string;
-  /**
-   * O ramo inicial.
-   */
-  branch: string;
-  /**
-   * As linhas acrescentadas ao `.gitignore`.
-   */
-  ignored: string[];
-}
-/**
- * `git.log`: uma página do histórico do ramo atual.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "GitLog".
- */
-export interface GitLog1 {
-  /**
-   * Os commits, do mais novo para o mais velho.
-   */
-  commits: CommitSummary[];
-  /**
-   * Há mais commits depois desta página.
-   */
-  more: boolean;
-}
-/**
- * `git.commit_files`: os arquivos que um commit mudou.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CommitFiles".
- */
-export interface CommitFiles1 {
-  /**
-   * O commit.
-   */
-  oid: string;
-  /**
-   * O pai com que ele é comparado (o primeiro, num merge); `None` no
-   * primeiro commit.
-   */
-  parent: string | null;
-  /**
-   * Os arquivos.
-   */
-  files: CommitFile[];
-}
-/**
- * `git.branches`: os ramos.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Branches".
- */
-export interface Branches1 {
-  /**
-   * O atual; `None` com o HEAD fora de ramo.
-   */
-  current: string | null;
-  /**
-   * Os locais, do usado mais recentemente para o mais antigo.
-   */
-  local: LocalBranch[];
-  /**
-   * Os remotos sem ramo local com o mesmo nome.
-   */
-  remote: RemoteBranch[];
-}
-/**
- * `git.fetch`, `git.pull` e `git.push`: o que foi feito com o remoto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SyncResult".
- */
-export interface SyncResult1 {
-  /**
-   * O remoto.
-   */
-  remote: string;
-  /**
-   * O ramo.
-   */
-  branch: string | null;
-  /**
-   * O ramo remoto que ele acompanha, depois da operação.
-   */
-  upstream: string | null;
-  /**
-   * O ramo foi publicado agora (não existia no remoto).
-   */
-  published: boolean;
-}
-/**
- * O código do fluxo de dispositivo, de [`login_start`].
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "DeviceCode".
- */
-export interface DeviceCode1 {
-  /**
-   * O código que identifica este login em [`login_poll`]. Não é para
-   * mostrar.
-   */
-  device_code: string;
-  /**
-   * O código que a pessoa digita no GitHub (`WDJB-MJHT`).
-   */
-  user_code: string;
-  /**
-   * Onde ela digita (`https://github.com/login/device`).
-   */
-  verification_uri: string;
-  /**
-   * Em quantos segundos o código vence.
-   */
-  expires_in: number;
-  /**
-   * Quantos segundos esperar entre duas chamadas de [`login_poll`].
-   */
-  interval: number;
-}
-/**
- * O resultado de [`build`]. Ver o módulo `pipeline` para os campos comuns a
- * toda operação.
- *
- * Em JSON (resumido):
- *
- * ```json
- * { "processor": "soma", "language": "cmm", "status": "succeeded",
- *   "failed_step": null, "frequency_mhz": 100, "clocks": 2000,
- *   "steps": [ { "step": "compile", "tool": "cmmcomp", "...": "..." } ],
- *   "diagnostics": [],
- *   "artifacts": [ { "kind": "verilog", "path": "/p/soma/soma/soma.v",
- *                    "required": true, "fresh": true } ] }
- * ```
- */
-export interface BuildResult1 {
-  /**
-   * O processador compilado.
-   */
-  processor: string;
-  /**
-   * A linguagem do fonte, que decidiu o pipeline.
-   */
-  language: 'cmm' | 'cpp';
-  /**
-   * Como o build terminou.
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * O passo que falhou ou quebrou, quando for o caso.
-   */
-  failed_step: Step | null;
-  /**
-   * A frequência usada (do `.spf` ou de [`BuildOptions`]).
-   */
-  frequency_mhz: number;
-  /**
-   * Os clocks usados (do `.spf` ou de [`BuildOptions`]).
-   */
-  clocks: number;
-  /**
-   * Um relatório por compilador executado: `compile` e `assemble`
-   * ([`build_steps`]).
-   */
-  steps: StepReport[];
-  /**
-   * Todas as mensagens de todos os passos, na ordem em que saíram. Hoje
-   * os compiladores param no primeiro erro, mas a API já é uma lista.
-   */
-  diagnostics: Diagnostic[];
-  /**
-   * Obrigatórios, na pasta de saída: `<nome>.asm`, `<nome>.v`,
-   * `<nome>_data.mif`, `<nome>_inst.mif` e o testbench `<nome>_tb.v`.
-   * Intermediários (`pc_<nome>_mem.txt`, `src_lines.txt`,
-   * `trad_opcode.txt`, `prog_log.txt`, `app_log.txt`), quando existem.
-   */
-  artifacts: Artifact[];
-  /**
-   * Quanto o build levou, do começo ao fim, em milissegundos.
-   */
-  duration_ms: number;
-}
-/**
- * A placa virtual de um projeto: a placa, o topo e cada periférico, ligado
- * ao projeto ou não, com as larguras. É o que uma interface desenha.
- */
-export interface BoardLayout2 {
-  /**
-   * A placa (`de2-115`).
-   */
-  board: string;
-  /**
-   * O nome da placa (`Terasic DE2-115`).
-   */
-  board_name: string;
-  /**
-   * O módulo do projeto que vai na placa.
-   */
-  top: string;
-  /**
-   * Os periféricos, na ordem do JSON da placa.
-   */
-  peripherals: LayoutPeripheral[];
-  /**
-   * Os relógios da placa que chegam ao projeto.
-   */
-  clocks: LayoutClock[];
-  /**
-   * Os ajustes das ligações (larguras completadas ou cortadas, entradas
-   * soltas), como no fluxo da placa.
-   */
-  notes: string[];
-}
-/**
- * O estado.
+ * O estado da placa virtual, cerca de 30 vezes por segundo.
  */
 export interface BoardState {
   /**
@@ -9990,7 +7756,8 @@ export interface BoardState {
   };
 }
 /**
- * O quadro, em PNG.
+ * Um quadro de vídeo remontado pela placa virtual. Só sai quando a imagem
+ * muda.
  */
 export interface Frame {
   /**
@@ -10011,305 +7778,7 @@ export interface Frame {
   png: string;
 }
 /**
- * O resultado de [`build`]. Ver o módulo `pipeline` para os campos comuns a
- * toda operação.
- *
- * Em JSON (resumido):
- *
- * ```json
- * { "processor": "soma", "language": "cmm", "status": "succeeded",
- *   "failed_step": null, "frequency_mhz": 100, "clocks": 2000,
- *   "steps": [ { "step": "compile", "tool": "cmmcomp", "...": "..." } ],
- *   "diagnostics": [],
- *   "artifacts": [ { "kind": "verilog", "path": "/p/soma/soma/soma.v",
- *                    "required": true, "fresh": true } ] }
- * ```
- */
-export interface BuildResult2 {
-  /**
-   * O processador compilado.
-   */
-  processor: string;
-  /**
-   * A linguagem do fonte, que decidiu o pipeline.
-   */
-  language: 'cmm' | 'cpp';
-  /**
-   * Como o build terminou.
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * O passo que falhou ou quebrou, quando for o caso.
-   */
-  failed_step: Step | null;
-  /**
-   * A frequência usada (do `.spf` ou de [`BuildOptions`]).
-   */
-  frequency_mhz: number;
-  /**
-   * Os clocks usados (do `.spf` ou de [`BuildOptions`]).
-   */
-  clocks: number;
-  /**
-   * Um relatório por compilador executado: `compile` e `assemble`
-   * ([`build_steps`]).
-   */
-  steps: StepReport[];
-  /**
-   * Todas as mensagens de todos os passos, na ordem em que saíram. Hoje
-   * os compiladores param no primeiro erro, mas a API já é uma lista.
-   */
-  diagnostics: Diagnostic[];
-  /**
-   * Obrigatórios, na pasta de saída: `<nome>.asm`, `<nome>.v`,
-   * `<nome>_data.mif`, `<nome>_inst.mif` e o testbench `<nome>_tb.v`.
-   * Intermediários (`pc_<nome>_mem.txt`, `src_lines.txt`,
-   * `trad_opcode.txt`, `prog_log.txt`, `app_log.txt`), quando existem.
-   */
-  artifacts: Artifact[];
-  /**
-   * Quanto o build levou, do começo ao fim, em milissegundos.
-   */
-  duration_ms: number;
-}
-/**
- * O resultado do fluxo.
- */
-export interface FlowOutcome2 {
-  /**
-   * O fluxo ([`FlowRequest::name`]).
-   */
-  flow: string;
-  /**
-   * O comando equivalente ([`FlowOptions::command`]).
-   */
-  command: string;
-  /**
-   * Como terminou: o pior entre as fases que rodaram. `Cancelled` se o
-   * cancelamento foi pedido; `TimedOut` se a simulação estourou o prazo;
-   * `Failed` se alguma fase falhou (inclusive um build de `Build`, que
-   * compila todos); senão `Succeeded`.
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * `status == Succeeded`.
-   */
-  succeeded: boolean;
-  /**
-   * Os builds feitos antes (ou o próprio build).
-   */
-  builds: BuildResult[];
-  /**
-   * O que esses builds geraram e entrou no `.spf` agora.
-   */
-  registered: AddedFile[];
-  /**
-   * O resultado da verificação.
-   */
-  check: CheckResult | null;
-  /**
-   * Com `lint`, o componente do Verilator que falta quando nenhum passo
-   * dele rodou: para a interface sugerir a instalação.
-   */
-  lint_missing: string | null;
-  /**
-   * A hierarquia.
-   */
-  hierarchy: HierarchyResult | null;
-  /**
-   * Na hierarquia sem processador: os processadores com fonte e sem
-   * build, que ficaram de fora.
-   */
-  not_built: string[];
-  /**
-   * O resultado da simulação.
-   */
-  simulation: SimulationResult | null;
-  /**
-   * Os valores de cada porta de saída do processador simulado (só com
-   * processador e sucesso), até [`FlowOptions::port_values_limit`] por
-   * porta.
-   */
-  outputs: FlowPortValues[];
-  /**
-   * O resultado da síntese.
-   */
-  synthesis: SynthesisResult | null;
-  /**
-   * O resultado do esquemático.
-   */
-  schematic: SchematicResult | null;
-  /**
-   * Por que o esquemático não foi desenhado depois da síntese (o módulo
-   * pedido não está no netlist, `module_not_found`); a síntese vale.
-   */
-  schematic_error: ErrorInfo | null;
-  /**
-   * O HTML do RTL viewer, gravado ao lado do netlist.
-   */
-  rtl_viewer: string | null;
-  /**
-   * Por que o RTL viewer não saiu (a síntese vale).
-   */
-  rtl_viewer_error: ErrorInfo | null;
-  /**
-   * A onda aberta no surfer-aurora.
-   */
-  wave: WaveOpened | null;
-  /**
-   * Por que a onda não abriu (a simulação vale).
-   */
-  wave_error: ErrorInfo | null;
-  /**
-   * O relatório gravado no histórico (`run-000042`). Vazio também quando
-   * a rodada não grava ([`FlowOptions::report`] e a chave do projeto),
-   * sem `report_error`.
-   */
-  report: string | null;
-  /**
-   * Por que o relatório não foi gravado (o fluxo não falha por isso).
-   */
-  report_error: string | null;
-  /**
-   * A compilação para a placa.
-   */
-  fpga: FpgaBuildResult | null;
-  /**
-   * A gravação na placa.
-   */
-  fpga_program: FpgaProgramResult | null;
-  /**
-   * A correção de um exercício (`learn`): o `Grade` do aurora-learn, em
-   * JSON (o core não conhece o tipo).
-   */
-  learn: {
-    [k: string]: unknown | undefined;
-  };
-}
-/**
- * Um [`AuroraError`] pronto para atravessar uma fronteira: o JSON da CLI, a
- * mensagem do Studio para a interface, a resposta do `aurora serve`. É o que
- * o código, o texto e os campos da variante viram quando o enum não vai.
- *
- * ```json
- * { "code": "processor_not_found",
- *   "message": "No processor 'x' in the project (available: soma, filtro)",
- *   "data": { "name": "x", "available": ["soma", "filtro"] } }
- * ```
- *
- * A dica de cada interface (o comando `aurora` que resolve, o botão do
- * Studio) não mora aqui: a mensagem do Core é neutra, e quem mostra decide
- * pelo `code`. Um erro que não é do Core (o `busy` do Studio, o `cli` da
- * CLI) usa o mesmo tipo com [`ErrorInfo::new`] e um código próprio.
- *
- * ```
- * use aurora_core::{ErrorInfo, AuroraError};
- *
- * let info = ErrorInfo::from(AuroraError::ProcessorExists("soma".into()));
- * assert_eq!(info.code, "processor_exists");
- * assert_eq!(info.data.unwrap()["name"], "soma");
- * ```
- */
-export interface ErrorInfo1 {
-  /**
-   * O identificador estável: [`AuroraError::code`], ou um código de quem
-   * chamou (`busy`, `cli`), sempre em `snake_case`.
-   */
-  code: string;
-  /**
-   * O texto do erro, em inglês, pronto para mostrar.
-   */
-  message: string;
-  /**
-   * O que fazer, quando quem mostra sabe: o comando `aurora` que resolve,
-   * na CLI. O core não o preenche; a mensagem dele é neutra. Omitido no
-   * JSON quando não há.
-   */
-  hint?: string | null;
-  /**
-   * Os campos estruturados da variante, quando ela os tem
-   * ([`AuroraError::data`]): `available`, `files`, `name`, `value`,
-   * `reason`, `path`, `component`. Omitido no JSON quando não há.
-   */
-  data?: {
-    [k: string]: unknown | undefined;
-  };
-}
-/**
- * O estado da placa virtual, cerca de 30 vezes por segundo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BoardState".
- */
-export interface BoardState1 {
-  /**
-   * O tempo simulado, em picossegundos.
-   */
-  time_ps: number;
-  /**
-   * Segundos simulados por segundo de relógio desde o estado anterior: 1
-   * é o tempo real.
-   */
-  speed: number;
-  /**
-   * A simulação está parada ([`BoardInput::Pause`]).
-   */
-  paused: boolean;
-  /**
-   * Quanto cada LED e cada segmento ficou aceso desde o estado anterior,
-   * de 0 a 255, por sinal, do bit 0 em diante: o PWM aparece como brilho,
-   * e o display multiplexado como persistência.
-   */
-  lights: {
-    [k: string]: number[] | undefined;
-  };
-  /**
-   * Os bytes que o projeto transmitiu em cada UART desde o estado
-   * anterior.
-   */
-  uart: {
-    [k: string]: number[] | undefined;
-  };
-  /**
-   * A velocidade de cada UART que não está na da placa: o projeto
-   * transmitia em outra, e a placa passou a ler na padrão mais próxima do
-   * bit medido (os primeiros bytes se perdem). Vazio na velocidade da
-   * placa.
-   */
-  uart_baud?: {
-    [k: string]: number | undefined;
-  };
-}
-/**
- * Um quadro de vídeo remontado pela placa virtual. Só sai quando a imagem
- * muda.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Frame".
- */
-export interface Frame1 {
-  /**
-   * O periférico de vídeo.
-   */
-  device: string;
-  /**
-   * A largura visível, em pixels.
-   */
-  width: number;
-  /**
-   * A altura visível, em linhas.
-   */
-  height: number;
-  /**
-   * A imagem em PNG, em base64.
-   */
-  png: string;
-}
-/**
  * O que a simulação de um processador escreveu numa porta de saída.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "PortValues".
  */
 export interface PortValues {
   /**
@@ -10332,59 +7801,7 @@ export interface PortValues {
   error: string | null;
 }
 /**
- * Um [`AuroraError`] pronto para atravessar uma fronteira: o JSON da CLI, a
- * mensagem do Studio para a interface, a resposta do `aurora serve`. É o que
- * o código, o texto e os campos da variante viram quando o enum não vai.
- *
- * ```json
- * { "code": "processor_not_found",
- *   "message": "No processor 'x' in the project (available: soma, filtro)",
- *   "data": { "name": "x", "available": ["soma", "filtro"] } }
- * ```
- *
- * A dica de cada interface (o comando `aurora` que resolve, o botão do
- * Studio) não mora aqui: a mensagem do Core é neutra, e quem mostra decide
- * pelo `code`. Um erro que não é do Core (o `busy` do Studio, o `cli` da
- * CLI) usa o mesmo tipo com [`ErrorInfo::new`] e um código próprio.
- *
- * ```
- * use aurora_core::{ErrorInfo, AuroraError};
- *
- * let info = ErrorInfo::from(AuroraError::ProcessorExists("soma".into()));
- * assert_eq!(info.code, "processor_exists");
- * assert_eq!(info.data.unwrap()["name"], "soma");
- * ```
- */
-export interface ErrorInfo2 {
-  /**
-   * O identificador estável: [`AuroraError::code`], ou um código de quem
-   * chamou (`busy`, `cli`), sempre em `snake_case`.
-   */
-  code: string;
-  /**
-   * O texto do erro, em inglês, pronto para mostrar.
-   */
-  message: string;
-  /**
-   * O que fazer, quando quem mostra sabe: o comando `aurora` que resolve,
-   * na CLI. O core não o preenche; a mensagem dele é neutra. Omitido no
-   * JSON quando não há.
-   */
-  hint?: string | null;
-  /**
-   * Os campos estruturados da variante, quando ela os tem
-   * ([`AuroraError::data`]): `available`, `files`, `name`, `value`,
-   * `reason`, `path`, `component`. Omitido no JSON quando não há.
-   */
-  data?: {
-    [k: string]: unknown | undefined;
-  };
-}
-/**
  * O layout salvo no projeto para a onda aberta.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SavedLayoutReport".
  */
 export interface SavedLayoutReport {
   /**
@@ -10399,9 +7816,6 @@ export interface SavedLayoutReport {
 }
 /**
  * `aurora add`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "AddReport".
  */
 export interface AddReport {
   /**
@@ -10415,9 +7829,6 @@ export interface AddReport {
 }
 /**
  * `aurora build`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "BuildReport".
  */
 export interface BuildReport {
   /**
@@ -10444,12 +7855,13 @@ export interface BuildReport {
 }
 /**
  * `aurora check`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "CheckReport".
  */
 export interface CheckReport {
-  check: CheckResult1;
+  /**
+   * A verificação. Não compila os processadores: verifica o Verilog que
+   * está no disco.
+   */
+  check: CheckResult;
   /**
    * O relatório gravado no histórico do projeto (`run-000042`), para
    * `aurora report show`; `null` se nada rodou, se não pôde ser gravado
@@ -10458,42 +7870,7 @@ export interface CheckReport {
   report: string | null;
 }
 /**
- * O resultado de [`check`]. Não há artefatos: a verificação só diz se o
- * Verilog elabora, e o que os compiladores acharam.
- */
-export interface CheckResult1 {
-  /**
-   * Os módulos elaborados como raiz: os do projeto (ou os do arquivo
-   * pedido) e cada testbench.
-   */
-  targets: string[];
-  /**
-   * `Succeeded` se tudo elabora sem erro.
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * O primeiro passo que falhou.
-   */
-  failed_step: Step | null;
-  /**
-   * Um `iverilog -t null` para o projeto, um por testbench e, com
-   * `lint`, o `verilator --lint-only`.
-   */
-  steps: StepReport[];
-  /**
-   * Os erros e avisos, com arquivo e linha.
-   */
-  diagnostics: Diagnostic[];
-  /**
-   * Quanto a verificação levou, do começo ao fim, em milissegundos.
-   */
-  duration_ms: number;
-}
-/**
  * `aurora convert`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ConvertReport".
  */
 export interface ConvertReport {
   /**
@@ -10530,68 +7907,16 @@ export interface ConvertReport {
 }
 /**
  * Qualquer comando que não conseguiu rodar (código de saída 2).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ErrorReport".
  */
 export interface ErrorReport {
-  error: ErrorInfo3;
-}
-/**
- * Um [`AuroraError`] pronto para atravessar uma fronteira: o JSON da CLI, a
- * mensagem do Studio para a interface, a resposta do `aurora serve`. É o que
- * o código, o texto e os campos da variante viram quando o enum não vai.
- *
- * ```json
- * { "code": "processor_not_found",
- *   "message": "No processor 'x' in the project (available: soma, filtro)",
- *   "data": { "name": "x", "available": ["soma", "filtro"] } }
- * ```
- *
- * A dica de cada interface (o comando `aurora` que resolve, o botão do
- * Studio) não mora aqui: a mensagem do Core é neutra, e quem mostra decide
- * pelo `code`. Um erro que não é do Core (o `busy` do Studio, o `cli` da
- * CLI) usa o mesmo tipo com [`ErrorInfo::new`] e um código próprio.
- *
- * ```
- * use aurora_core::{ErrorInfo, AuroraError};
- *
- * let info = ErrorInfo::from(AuroraError::ProcessorExists("soma".into()));
- * assert_eq!(info.code, "processor_exists");
- * assert_eq!(info.data.unwrap()["name"], "soma");
- * ```
- */
-export interface ErrorInfo3 {
   /**
-   * O identificador estável: [`AuroraError::code`], ou um código de quem
-   * chamou (`busy`, `cli`), sempre em `snake_case`.
+   * O erro.
    */
-  code: string;
-  /**
-   * O texto do erro, em inglês, pronto para mostrar.
-   */
-  message: string;
-  /**
-   * O que fazer, quando quem mostra sabe: o comando `aurora` que resolve,
-   * na CLI. O core não o preenche; a mensagem dele é neutra. Omitido no
-   * JSON quando não há.
-   */
-  hint?: string | null;
-  /**
-   * Os campos estruturados da variante, quando ela os tem
-   * ([`AuroraError::data`]): `available`, `files`, `name`, `value`,
-   * `reason`, `path`, `component`. Omitido no JSON quando não há.
-   */
-  data?: {
-    [k: string]: unknown | undefined;
-  };
+  error: ErrorInfo;
 }
 /**
  * `aurora experimental`: os recursos experimentais e se cada um está ligado,
  * já com a mudança de `enable` ou `disable`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ExperimentalReport".
  */
 export interface ExperimentalReport {
   /**
@@ -10607,9 +7932,6 @@ export interface ExperimentalReport {
 }
 /**
  * `aurora fpga boards`: as placas conhecidas, ou a pedida.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FpgaBoardsReport".
  */
 export interface FpgaBoardsReport {
   /**
@@ -10620,9 +7942,6 @@ export interface FpgaBoardsReport {
 /**
  * `aurora fpga build`: os processadores, compilados antes, e a compilação
  * para a placa pelo Quartus.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FpgaBuildReport".
  */
 export interface FpgaBuildReport {
   /**
@@ -10643,9 +7962,6 @@ export interface FpgaBuildReport {
 }
 /**
  * `aurora fpga program --list`: os cabos de gravação ligados.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FpgaCablesReport".
  */
 export interface FpgaCablesReport {
   /**
@@ -10656,16 +7972,16 @@ export interface FpgaCablesReport {
 }
 /**
  * `aurora fpga check`: o `fpga.json` conferido.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "FpgaCheckReport".
  */
 export interface FpgaCheckReport {
   /**
    * O `fpga.json`.
    */
   config: string;
-  resolved: Resolved2;
+  /**
+   * As ligações, bit a bit.
+   */
+  resolved: Resolved;
   /**
    * O Verilog do topo da placa que a AURORA gera.
    */
@@ -10677,45 +7993,8 @@ export interface FpgaCheckReport {
   connections: Connection[];
 }
 /**
- * As ligações, bit a bit.
- */
-export interface Resolved2 {
-  board: Board1;
-  /**
-   * O módulo do topo.
-   */
-  top: string;
-  /**
-   * As portas do topo, na ordem da declaração.
-   */
-  ports: TopPort[];
-  /**
-   * As entradas do topo, com a origem de cada bit, do bit 0 em diante.
-   */
-  inputs: PortDrive[];
-  /**
-   * Os sinais de saída da placa usados, com a porta que dirige cada bit.
-   */
-  board_outputs: SignalDrive[];
-  /**
-   * Os sinais de entrada da placa usados, na ordem em que aparecem.
-   */
-  board_inputs: string[];
-  /**
-   * As portas ligadas a um clock da placa.
-   */
-  clocks: Clock[];
-  /**
-   * Os ajustes feitos: larguras completadas ou cortadas, entradas soltas.
-   */
-  notes: string[];
-}
-/**
  * `aurora learn check`: a correção de cada exercício pedido, que também
  * grava se ele está resolvido.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LearnCheckReport".
  */
 export interface LearnCheckReport {
   /**
@@ -10733,9 +8012,6 @@ export interface LearnCheckReport {
 }
 /**
  * O resultado da conferência.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "DevReport".
  */
 export interface DevReport {
   /**
@@ -10749,9 +8025,6 @@ export interface DevReport {
 }
 /**
  * `aurora learn hint`: as dicas de um exercício.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LearnHintReport".
  */
 export interface LearnHintReport {
   /**
@@ -10769,9 +8042,6 @@ export interface LearnHintReport {
 }
 /**
  * `aurora learn init`: a pasta de exercícios criada.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LearnInitReport".
  */
 export interface LearnInitReport {
   /**
@@ -10793,9 +8063,6 @@ export interface LearnInitReport {
 }
 /**
  * `aurora learn list`: os exercícios e o que já foi resolvido.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LearnListReport".
  */
 export interface LearnListReport {
   /**
@@ -10825,9 +8092,6 @@ export interface LearnListReport {
 }
 /**
  * `aurora learn reset`: o arquivo que voltou ao começo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LearnResetReport".
  */
 export interface LearnResetReport {
   /**
@@ -10841,9 +8105,6 @@ export interface LearnResetReport {
 }
 /**
  * `aurora learn wave`: a onda aberta no Surfer.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "LearnWaveReport".
  */
 export interface LearnWaveReport {
   /**
@@ -10865,9 +8126,6 @@ export interface LearnWaveReport {
 }
 /**
  * `aurora move`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "MoveReport".
  */
 export interface MoveReport {
   /**
@@ -10881,9 +8139,6 @@ export interface MoveReport {
 }
 /**
  * `aurora new`: o projeto criado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "NewReport".
  */
 export interface NewReport {
   /**
@@ -10901,9 +8156,6 @@ export interface NewReport {
 }
 /**
  * `aurora order`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "OrderReport".
  */
 export interface OrderReport {
   /**
@@ -10918,188 +8170,18 @@ export interface OrderReport {
 /**
  * `aurora proc remove`: o processador que saiu do projeto e se a pasta dele
  * foi para a lixeira (`--delete`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ProcRemoveReport".
  */
 export interface ProcRemoveReport {
-  removed: RemovedProcessor2;
+  /**
+   * O que saiu: o nome, a pasta e os arquivos que saíram das listas.
+   */
+  removed: RemovedProcessor;
   /**
    * A pasta foi para a lixeira do sistema; `false`, ela continua no disco
    * (ou não existia).
    */
   trashed: boolean;
 }
-/**
- * O que saiu: o nome, a pasta e os arquivos que saíram das listas.
- */
-export interface RemovedProcessor2 {
-  /**
-   * O nome do processador.
-   */
-  name: string;
-  /**
-   * A pasta dele (`<raiz>/<nome>`), que continua no disco.
-   */
-  dir: string;
-  /**
-   * Os arquivos de dentro da pasta que estavam registrados e saíram das
-   * listas: o papel de cada um e se era o topo ou o testbench escolhido.
-   */
-  unregistered: ProjectFile[];
-}
-/**
- * O processador; só `name` e `language` são obrigatórios.
- */
-export interface NewProcessor2 {
-  /**
-   * Nome do processador: letras, dígitos e `_`, começando por letra ou `_`.
-   */
-  name: string;
-  /**
-   * Linguagem do fonte-modelo.
-   */
-  language: 'cmm' | 'cpp';
-  /**
-   * `#NUBITS`: largura da palavra de dados, em bits. Só C±.
-   */
-  nubits?: number;
-  /**
-   * `#NBMANT`: bits de mantissa do ponto flutuante do SAPHO (não é IEEE
-   * 754). Só C±.
-   */
-  nbmant?: number;
-  /**
-   * `#NBEXPO`: bits de expoente do ponto flutuante. Só C±.
-   */
-  nbexpo?: number;
-  /**
-   * `#NUGAIN`: divisor de `norm(x)`. Precisa ser potência de dois, senão o
-   * `cmmcomp` recusa (um divisor genérico viraria o caminho crítico da
-   * ULA). Só C±; o fonte só traz a diretiva quando difere de 128, o
-   * padrão do YANC.
-   */
-  nugain?: number;
-  /**
-   * `#NDSTAC`: profundidade da pilha de dados. Só C±. `None`, o padrão:
-   * sem a diretiva, e o `asmcomp` calcula a profundidade pelo programa.
-   */
-  ndstac?: number | null;
-  /**
-   * `#SDEPTH`: profundidade da pilha de instruções (chamadas). Só C±.
-   * `None`, o padrão: sem a diretiva, calculada pelo programa.
-   */
-  sdepth?: number | null;
-  /**
-   * `#NUIOIN` / `#pragma yanc nuioin`: número de portas de entrada.
-   */
-  input_ports?: number;
-  /**
-   * `#NUIOOU` / `#pragma yanc nuioou`: número de portas de saída.
-   */
-  output_ports?: number;
-}
-/**
- * O que muda (`None` mantém).
- */
-export interface ProcessorConfig1 {
-  /**
-   * Frequência de operação em MHz (`clk` no `.spf`).
-   */
-  frequency_mhz?: number | null;
-  /**
-   * Clocks que o testbench gerado simula (`numClocks` no `.spf`).
-   */
-  clocks?: number | null;
-  /**
-   * Exportar arrays para a simulação (`showArrays` no `.spf`).
-   */
-  show_arrays?: boolean | null;
-}
-/**
- * Qual onda e com que layout.
- */
-export interface WaveRequest1 {
-  /**
-   * Qual onda.
-   */
-  source:
-    | {
-        /**
-         * O arquivo.
-         */
-        path: string;
-        kind: 'file';
-      }
-    | {
-        /**
-         * O processador; `None`, o projeto.
-         */
-        processor?: string | null;
-        kind: 'project';
-      };
-  /**
-   * O layout.
-   */
-  layout?:
-    | {
-        kind: 'generated';
-      }
-    | {
-        kind: 'none';
-      }
-    | {
-        kind: 'reset';
-      }
-    | {
-        /**
-         * O arquivo (`.surf.ron` ou `.sucl`).
-         */
-        path: string;
-        kind: 'file';
-      };
-}
-/**
- * O que o `fpga.json` guarda.
- */
-export interface FpgaConfig2 {
-  /**
-   * A placa ([`super::board()`]).
-   */
-  board: string;
-  /**
-   * O módulo que vai para a placa. Sem ele, o topo do projeto.
-   */
-  top?: string | null;
-  /**
-   * As ligações, na ordem do arquivo. Uma porta com vários sinais (uma
-   * saída que vai a mais de um lugar da placa) tem uma [`Link`] para cada.
-   */
-  connect?: {
-    [k: string]: LinkTargets | undefined;
-  };
-}
-/**
- * A mudança.
- */
-export interface Reconnect1 {
-  /**
-   * O sinal da placa (`SW`, `HEX0`).
-   */
-  signal: string;
-  /**
-   * O bit do sinal; `None`, o sinal inteiro, do bit 0 em diante.
-   */
-  bit?: number | null;
-  /**
-   * A porta que vai nele; `None` deixa o bit (ou o sinal) solto.
-   */
-  port?: PortChoice | null;
-}
-/**
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "Responses".
- */
 export interface Responses {
   response: Response;
   notification: Notification;
@@ -11108,9 +8190,6 @@ export interface Responses {
 }
 /**
  * `aurora remove`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "RemoveReport".
  */
 export interface RemoveReport {
   /**
@@ -11128,9 +8207,6 @@ export interface RemoveReport {
 }
 /**
  * `aurora report clean`: os relatórios apagados.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ReportCleanReport".
  */
 export interface ReportCleanReport {
   /**
@@ -11145,9 +8221,6 @@ export interface ReportCleanReport {
 }
 /**
  * `aurora report list`: os relatórios, do mais novo para o mais antigo.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ReportListReport".
  */
 export interface ReportListReport {
   /**
@@ -11162,9 +8235,6 @@ export interface ReportListReport {
 }
 /**
  * `aurora report on` e `aurora report off`: a chave do projeto.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ReportRecordingReport".
  */
 export interface ReportRecordingReport {
   /**
@@ -11178,9 +8248,6 @@ export interface ReportRecordingReport {
 }
 /**
  * `aurora report` e `aurora report show`: um relatório guardado.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ReportShowReport".
  */
 export interface ReportShowReport {
   /**
@@ -11191,39 +8258,17 @@ export interface ReportShowReport {
    * O `report.txt`.
    */
   path: string;
-  record: RunRecord2;
+  /**
+   * O que a comparação usa: contexto, estatísticas e tempos.
+   */
+  record: RunRecord;
   /**
    * O `report.txt`, sem mudança.
    */
   text: string;
 }
 /**
- * O que a comparação usa: contexto, estatísticas e tempos.
- */
-export interface RunRecord2 {
-  /**
-   * O formato ([`RECORD_SCHEMA`]).
-   */
-  schema: number;
-  /**
-   * O identificador (`run-000042`).
-   */
-  id: string;
-  metadata: RunMetadata;
-  /**
-   * As estatísticas do Yosys, quando houve síntese e o Yosys as gravou.
-   */
-  synthesis: SynthesisStatistics | null;
-  /**
-   * Os tempos da simulação, quando houve simulação.
-   */
-  simulation: SimulationTimings | null;
-}
-/**
  * `aurora sim`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SimReport".
  */
 export interface SimReport {
   /**
@@ -11259,9 +8304,6 @@ export interface SimReport {
 }
 /**
  * `aurora status`: o projeto inteiro.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "StatusReport".
  */
 export interface StatusReport {
   /**
@@ -11329,9 +8371,6 @@ export interface StatusReport {
 }
 /**
  * `aurora synth`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "SynthReport".
  */
 export interface SynthReport {
   /**
@@ -11367,9 +8406,6 @@ export interface SynthReport {
 }
 /**
  * `aurora tools`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "ToolsReport".
  */
 export interface ToolsReport {
   /**
@@ -11407,7 +8443,7 @@ export interface ToolsReport {
    * O Quartus Prime do sistema, que compila para as placas Intel, se
    * encontrado.
    */
-  quartus: Quartus1 | null;
+  quartus: Quartus | null;
   /**
    * Com `--verify`, os executáveis cujo SHA-256 não confere (vazio: todos
    * conferem).
@@ -11416,9 +8452,6 @@ export interface ToolsReport {
 }
 /**
  * `aurora top`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "TopReport".
  */
 export interface TopReport {
   /**
@@ -11437,9 +8470,6 @@ export interface TopReport {
 }
 /**
  * `aurora uninstall` (`docs/schema/uninstall.json`).
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "UninstallReport".
  */
 export interface UninstallReport {
   /**
@@ -11455,12 +8485,13 @@ export interface UninstallReport {
 }
 /**
  * `aurora vboard run`: a placa virtual compilada e rodada sem janela.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "VboardRunReport".
  */
 export interface VboardRunReport {
-  build: BoardBuild2;
+  /**
+   * A compilação da placa virtual. Se falha, os outros campos são
+   * `null`.
+   */
+  build: BoardBuild;
   /**
    * Como a execução terminou.
    */
@@ -11469,7 +8500,7 @@ export interface VboardRunReport {
    * O último estado: LEDs e segmentos acesos (0 a 255) e os bytes da UART
    * do último intervalo.
    */
-  state: BoardState1 | null;
+  state: BoardState | null;
   /**
    * O PNG do último quadro de vídeo, se pedido e se houve vídeo.
    */
@@ -11484,52 +8515,8 @@ export interface VboardRunReport {
   output_omitted: number;
 }
 /**
- * A compilação da placa virtual. Se falha, os outros campos são
- * `null`.
- */
-export interface BoardBuild2 {
-  /**
-   * Como terminou. `failed` é Verilog (ou ligação) que não compila.
-   */
-  status: 'succeeded' | 'failed' | 'crashed' | 'incomplete' | 'cancelled' | 'timed_out';
-  /**
-   * O passo que falhou, quando for o caso (`verilate`).
-   */
-  failed_step: Step | null;
-  /**
-   * Os passos rodados, com o comando e a saída.
-   */
-  steps: StepReport[];
-  /**
-   * As mensagens do YANC, do Verilator e do compilador.
-   */
-  diagnostics: Diagnostic[];
-  /**
-   * Os processadores SAPHO compilados antes da placa, os desatualizados
-   * ([`crate::Processor::is_out_of_date`]); vazio quando todos estavam em
-   * dia.
-   */
-  processors: BuildResult[];
-  /**
-   * A placa virtual do projeto; `None` quando um processador não compilou,
-   * antes de o topo poder ser lido.
-   */
-  layout: BoardLayout1 | null;
-  /**
-   * O executável, se a compilação deu certo.
-   */
-  executable: string | null;
-  /**
-   * Quanto levou, em milissegundos.
-   */
-  duration_ms: number;
-}
-/**
  * `aurora wave select` e `aurora wave unselect`: a escolha de sinais depois da
  * mudança.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveChoiceReport".
  */
 export interface WaveChoiceReport {
   /**
@@ -11548,9 +8535,6 @@ export interface WaveChoiceReport {
 }
 /**
  * `aurora wave`.
- *
- * This interface was referenced by `AuroraSchemas`'s JSON-Schema
- * via the `definition` "WaveReport".
  */
 export interface WaveReport {
   /**
