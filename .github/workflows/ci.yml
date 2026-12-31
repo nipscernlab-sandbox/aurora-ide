@@ -5,6 +5,8 @@
 # - o backend: formato, clippy e os testes, inclusive os fluxos de verdade,
 #   com o `aurora` compilado do submódulo como servidor e as ferramentas da
 #   última release da AURORA como bundle;
+# - a janela: no Windows, a IDE compilada abre numa tela menor que a janela
+#   pedida, e a janela tem de caber nela;
 # - os commits: nenhum com o Claude como autor ou co-autor.
 
 name: ci
@@ -91,6 +93,36 @@ jobs:
         env:
           AURORA_TEST_BUNDLE: ${{ runner.temp }}/aurora/toolchain
         run: cargo test
+
+  window:
+    name: janela
+    runs-on: windows-2022
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci --no-audit --no-fund
+      # Com a interface embutida, como na release, mas sem otimizar.
+      - name: Compilar a IDE
+        run: npm run tauri -- build --debug --no-bundle
+      # A tela do runner tem de ser menor que a janela pedida; se um dia não
+      # for, o teste falha em vez de passar sem conferir.
+      - name: A janela cabe na tela
+        shell: powershell
+        run: ./scripts/test-window.ps1 -Exe src-tauri/target/debug/aurora-ide.exe -RequireSmallScreen
 
   commits:
     name: sem co-autoria do Claude
