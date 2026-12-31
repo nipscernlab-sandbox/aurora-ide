@@ -303,6 +303,21 @@ fn adopt_lace_studio_settings(dir: &Utf8Path) {
     }
 }
 
+/// A pasta das preferências: a de `AURORA_IDE_CONFIG_DIR`, para os testes não
+/// usarem as preferências e os recentes de quem usa a máquina, ou `default`, a
+/// do sistema.
+pub fn config_dir(default: Utf8PathBuf) -> Utf8PathBuf {
+    choose_config_dir(std::env::var("AURORA_IDE_CONFIG_DIR").ok(), default)
+}
+
+/// Um caminho relativo não vale: dependeria da pasta de onde a IDE abriu.
+fn choose_config_dir(declared: Option<String>, default: Utf8PathBuf) -> Utf8PathBuf {
+    declared
+        .map(Utf8PathBuf::from)
+        .filter(|dir| dir.is_absolute())
+        .unwrap_or(default)
+}
+
 /// As preferências na memória e o arquivo onde ficam.
 pub struct SettingsStore {
     path: Utf8PathBuf,
@@ -409,6 +424,17 @@ mod tests {
         assert!(!settings.zen.show_tabs);
         assert_eq!(settings.layouts.active, "default");
         assert!(settings.layouts.saved.is_empty());
+    }
+
+    #[test]
+    fn config_dir_comes_from_the_variable_only_when_absolute() {
+        let system = Utf8PathBuf::from("system");
+        let given = Utf8PathBuf::from_path_buf(std::env::temp_dir()).unwrap();
+        let choose = |dir: Option<&str>| choose_config_dir(dir.map(str::to_owned), system.clone());
+        assert_eq!(choose(Some(given.as_str())), given);
+        assert_eq!(choose(Some("relative/dir")), system);
+        assert_eq!(choose(Some("")), system);
+        assert_eq!(choose(None), system);
     }
 
     /// O tour só abre sozinho num Studio sem `settings.json`: um arquivo de

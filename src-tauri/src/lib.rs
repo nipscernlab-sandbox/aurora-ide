@@ -109,6 +109,7 @@ pub fn run() {
             let dir = app.path().app_config_dir()?;
             let dir = Utf8PathBuf::from_path_buf(dir)
                 .map_err(|p| format!("Config directory is not UTF-8: {}", p.display()))?;
+            let dir = settings::config_dir(dir);
             app.manage(AppState::new(SettingsStore::load(&dir)));
             app.manage(wave_tab::WaveTabs::default());
             #[cfg(unix)]
