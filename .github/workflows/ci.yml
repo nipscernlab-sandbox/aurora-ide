@@ -9,6 +9,8 @@
 #   pedida, e a janela tem de caber nela; depois os testes de `tests/app` a
 #   usam, com o motor e as ferramentas de verdade;
 # - as ações dos workflows: cada uma fixada no SHA de um commit;
+# - as dependências: nenhuma com aviso de segurança publicado, fora as
+#   exceções do osv-scanner.toml, cada uma com o motivo;
 # - os commits: nenhum com o Claude como autor ou co-autor.
 
 name: ci
@@ -173,6 +175,26 @@ jobs:
             echo "$loose"
             exit 1
           fi
+
+  advisories:
+    name: avisos das dependências
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: osv-scanner
+        env:
+          VERSION: "2.8.1"
+          SHA256: "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"
+        run: |
+          curl -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v${VERSION}/osv-scanner_linux_amd64"
+          echo "${SHA256}  osv-scanner" | sha256sum --check
+          chmod +x osv-scanner
+      - name: Nenhum aviso sem exceção registrada
+        run: |
+          ./osv-scanner scan source --config osv-scanner.toml \
+            --lockfile src-tauri/Cargo.lock \
+            --lockfile package-lock.json
 
   commits:
     name: sem co-autoria do Claude

@@ -1,0 +1,26 @@
+# Avisos que o CI aceita (o job `advisories` do ci.yml). Cada exceção diz o
+# motivo, e sai daqui quando houver versão com o conserto.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0429"
+reason = "O conserto está na glib 0.20, e o GTK 3 do Tauri no Linux usa a 0.18. Nem a IDE nem o Tauri chamam o VariantStrIter."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0370"
+reason = "proc-macro-error sem manutenção. Vem da glib 0.18, e só roda na compilação."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+reason = "zbus_names sem manutenção. Vem do tauri-plugin-opener, só no Linux."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+reason = "zvariant sem manutenção. Vem do tauri-plugin-opener, só no Linux."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+reason = "zvariant_derive sem manutenção. Vem do tauri-plugin-opener, só no Linux."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono sem manutenção, e sem versão nova. Vem do trash."
