@@ -12,8 +12,9 @@
 // da página, vem do tauri.conf.json (`titleBarStyle`, `hiddenTitle`,
 // `trafficLightPosition`, que os outros sistemas ignoram).
 
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { create } from 'zustand';
+
+import { appWindow } from '../ipc/desktop';
 
 export type Platform = 'windows' | 'macos' | 'linux';
 
@@ -51,7 +52,7 @@ export async function applyTitleBar(os: string): Promise<void> {
     return;
   }
   try {
-    await getCurrentWindow().setDecorations(false);
+    await appWindow.removeFrame();
     useTitleBar.setState({ platform, integrated: true });
   } catch {
     // Fora do Tauri (o Vite no navegador) não há janela: fica a barra de menus.
@@ -61,22 +62,21 @@ export async function applyTitleBar(os: string): Promise<void> {
 /** Acompanha a janela para a faixa: maximizada (o ícone do botão do meio),
  * em tela cheia (a faixa sai) e com foco (o título apaga sem ele). */
 export async function watchWindow(): Promise<() => void> {
-  const window_ = getCurrentWindow();
   // Redimensionar pela borda manda dezenas de eventos: lê o estado quando
   // eles param.
   let timer = 0;
   const read = () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      void Promise.all([window_.isMaximized(), window_.isFullscreen()]).then(
+      void Promise.all([appWindow.isMaximized(), appWindow.isFullscreen()]).then(
         ([maximized, fullscreen]) => useTitleBar.setState({ maximized, fullscreen }),
         () => undefined,
       );
     }, 50);
   };
   const unlisten = await Promise.all([
-    window_.onResized(read),
-    window_.onFocusChanged(({ payload }) => useTitleBar.setState({ focused: payload })),
+    appWindow.onResized(read),
+    appWindow.onFocusChanged((focused) => useTitleBar.setState({ focused })),
   ]);
   read();
   return () => {

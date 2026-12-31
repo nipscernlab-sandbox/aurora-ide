@@ -12,7 +12,6 @@
 // Windows, que só troca os arquivos com o Studio fechado, ele fecha, e o
 // assistente o abre de novo quando termina.
 
-import { invoke } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 
 import { t } from '../i18n';
@@ -75,7 +74,7 @@ export const useUpdates = create<UpdatesState>((set, get) => ({
       if (!auto) showError(error);
       else {
         const message = `Automatic update check: ${(error as { message?: string })?.message ?? String(error)}`;
-        void invoke('log_frontend', { level: 'info', message }).catch(() => undefined);
+        void api.app.log('info', message).catch(() => undefined);
       }
     }
     set(report ? { checking: false, report } : { checking: false });

@@ -1,13 +1,12 @@
 // Os diálogos modais. O que está aberto vem de state/dialogs.ts; um por vez.
 
-import { isTauri } from '@tauri-apps/api/core';
-import { open as openNative } from '@tauri-apps/plugin-dialog';
 import { Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ACTIONS, isAvailable, isEnabled, projectsFolder, removeProcessor, runAction } from '../../actions';
 import { useT } from '../../i18n';
 import { api } from '../../ipc/api';
+import { isDesktop, pick } from '../../ipc/desktop';
 import type { Language, NewProcessorDefaults } from '../../ipc/types';
 import { useApp } from '../../state/app';
 import { useDialogs, type ConfirmOptions, type PromptOptions } from '../../state/dialogs';
@@ -91,7 +90,7 @@ function NewProjectDialog({ initialParent, initialName }: { initialParent?: stri
   const t = useT();
   const [name, setName] = useState(initialName ?? '');
   const [parent, setParent] = useState(initialParent ?? '');
-  const desktop = isTauri();
+  const desktop = isDesktop();
 
   useEffect(() => {
     if (initialParent) return;
@@ -106,7 +105,7 @@ function NewProjectDialog({ initialParent, initialName }: { initialParent?: stri
       setProblem(null);
       return;
     }
-    if (!isTauri()) {
+    if (!isDesktop()) {
       setProblem(null);
       return;
     }
@@ -158,8 +157,8 @@ function NewProjectDialog({ initialParent, initialName }: { initialParent?: stri
           <Button
             disabled={!desktop}
             onClick={async () => {
-              const chosen = await openNative({ directory: true, multiple: false, defaultPath: parent || undefined });
-              if (typeof chosen === 'string') {
+              const chosen = await pick.folder({ defaultPath: parent || undefined });
+              if (chosen !== null) {
                 setParent(chosen);
                 rememberProjectsDir(chosen);
               }

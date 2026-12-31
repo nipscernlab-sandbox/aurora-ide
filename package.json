@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
+    "check:tauri": "node scripts/check-tauri-layer.mjs",
     "test:ui": "playwright test -c playwright.ui.config.ts",
     "record:engine": "node tests/ui/record.mjs",
     "test:app": "playwright test",

@@ -46,10 +46,9 @@
 // Cada passo concluído vai para o log do backend como "smoke: <passo>", e o
 // fim como "smoke: done".
 
-import { invoke } from '@tauri-apps/api/core';
-import { emitTo } from '@tauri-apps/api/event';
-
 import { action, addVerilogFiles } from '../actions';
+import { api } from '../ipc/api';
+import { simulateFileDrop } from '../ipc/desktop';
 import { useDialogs } from '../state/dialogs';
 import { useEditor, type ViewKind } from '../state/editor';
 import { effectiveLive, useLayout, type ExplorerMode, type ViewId } from '../state/layout';
@@ -59,7 +58,7 @@ import { applyLayout } from '../state/savedLayouts';
 import { resolveFrom } from '../util/paths';
 
 function log(message: string) {
-  return invoke('log_frontend', { level: 'info', message: `smoke: ${message}` });
+  return api.app.log('info', `smoke: ${message}`);
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -102,7 +101,7 @@ function layoutSummary(): string {
 }
 
 export async function runSmokeScript(): Promise<void> {
-  const script = await invoke<string | null>('dev_smoke_script');
+  const script = await api.app.smokeScript();
   if (!script) return;
   for (const step of script.split(';').map((s) => s.trim()).filter(Boolean)) {
     const [kind, ...rest] = step.split(':');
@@ -235,11 +234,7 @@ export async function runSmokeScript(): Promise<void> {
           const [selector, ...paths] = arg.split('|');
           const { x, y } = center(element(selector));
           const ratio = window.devicePixelRatio || 1;
-          const position = { x: x * ratio, y: y * ratio };
-          const target = { kind: 'Webview' as const, label: 'main' };
-          await emitTo(target, 'tauri://drag-over', { position });
-          await sleep(500);
-          await emitTo(target, 'tauri://drag-drop', { paths, position });
+          await simulateFileDrop(paths, { x: x * ratio, y: y * ratio }, 500);
           break;
         }
         case 'framekey': {

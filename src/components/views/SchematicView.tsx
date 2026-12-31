@@ -4,7 +4,6 @@
 // exportação passa pelo diálogo de salvar, e "Sintetizar de novo" é o
 // runSynthesis. Os botões e o menu de contexto são os do Studio.
 
-import { save } from '@tauri-apps/plugin-dialog';
 import workerUrl from 'elkjs/lib/elk-worker.min.js?url';
 import { RtlViewer, setLayoutWorker, type SourceRef } from '@aurora/rtl-viewer';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { runSynthesis } from '../../actions';
 import { useLang, useT } from '../../i18n';
 import { api } from '../../ipc/api';
+import { pick } from '../../ipc/desktop';
 import { useEditor } from '../../state/editor';
 import { useJobs } from '../../state/jobs';
 import { useProject } from '../../state/project';
@@ -78,7 +78,7 @@ export function SchematicView() {
   const exportFile = useCallback(
     async (fileName: string, svg: string) => {
       const root = useProject.getState().snapshot?.root;
-      const file = await save({
+      const file = await pick.saveAs({
         defaultPath: root ? joinPath(root, fileName) : fileName,
         filters: [{ name: 'SVG', extensions: ['svg'] }],
       });

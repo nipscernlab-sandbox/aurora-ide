@@ -1,7 +1,7 @@
 # CI da AURORA IDE, em cada push na main e em cada pull request:
 #
-# - a interface: os tipos gerados do schema do submódulo, o TypeScript e o
-#   build do Vite;
+# - a interface: os tipos gerados do schema do submódulo, o Tauri usado só em
+#   src/ipc, o TypeScript e o build do Vite;
 # - a interface no navegador: os testes de `tests/ui`, com o motor simulado e
 #   as respostas dele conferidas contra os schemas do submódulo;
 # - o backend: formato, clippy e os testes, inclusive os fluxos de verdade,
@@ -48,6 +48,9 @@ jobs:
         run: |
           npm run gen:types
           git diff --exit-code -- src/ipc/aurora-types.ts
+      # Um import do Tauri fora de src/ipc para aqui.
+      - name: O Tauri só em src/ipc
+        run: npm run check:tauri
       - name: TypeScript e Vite
         run: npm run typecheck && npm run build
 

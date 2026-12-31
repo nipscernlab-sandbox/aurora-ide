@@ -10,11 +10,11 @@
 import { Columns2, X } from 'lucide-react';
 import { Fragment, useEffect, useRef } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
-import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { create } from 'zustand';
 
 import { setEditorVisible } from '../../editor/host';
 import { t, useT } from '../../i18n';
+import { revealInFolder } from '../../ipc/desktop';
 import { useApp } from '../../state/app';
 import { fileTabId, MAX_GROUPS, useEditor, type EditorGroup, type Tab } from '../../state/editor';
 import { useLayout } from '../../state/layout';
@@ -197,7 +197,7 @@ function tabMenu(tab: Tab, group: EditorGroup, root: string | undefined): MenuIt
       { separator: true },
       { label: t('common.copyPath'), run: () => void navigator.clipboard.writeText(tab.path!) },
       { label: t('common.copyRelativePath'), run: () => void navigator.clipboard.writeText(relativeTo(tab.path!, root)) },
-      { label: t('common.reveal'), run: () => void revealItemInDir(tab.path!).catch(showError) },
+      { label: t('common.reveal'), run: () => void revealInFolder(tab.path!).catch(showError) },
     );
   }
   return items;
@@ -338,7 +338,7 @@ function FileNotice({ path }: { path: string }) {
   return (
     <div className="file-notice">
       <p>{doc.tooLarge ? t('editor.tooLarge') : t('editor.binary')}</p>
-      <button type="button" className="btn btn--default" onClick={() => void revealItemInDir(path).catch(showError)}>
+      <button type="button" className="btn btn--default" onClick={() => void revealInFolder(path).catch(showError)}>
         {t('common.reveal')}
       </button>
     </div>

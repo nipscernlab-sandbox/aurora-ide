@@ -9,7 +9,6 @@
 // O estado e as operações ficam em state/git.ts; a conta do GitHub, em
 // state/github.ts.
 
-import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import {
   ArrowDown,
   ArrowUp,
@@ -31,6 +30,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { errorText, t, useLang, useT, type Key } from '../../i18n';
+import { openUrl, revealInFolder } from '../../ipc/desktop';
 import type { ChangedFile, CommitSummary, RepositoryStatus } from '../../ipc/aurora-types';
 import type { IpcError } from '../../ipc/types';
 import { useEditor, viewTabId } from '../../state/editor';
@@ -515,7 +515,7 @@ function changeMenu(repo: RepositoryStatus, file: ChangedFile): MenuItem[] {
     { separator: true },
     { label: t('common.copyPath'), run: () => void navigator.clipboard.writeText(abs) },
     { label: t('git.copyRepoPath'), run: () => void navigator.clipboard.writeText(file.path) },
-    { label: t('common.reveal'), disabled: !exists, run: () => void revealItemInDir(abs).catch(showError) },
+    { label: t('common.reveal'), disabled: !exists, run: () => void revealInFolder(abs).catch(showError) },
   ];
 }
 

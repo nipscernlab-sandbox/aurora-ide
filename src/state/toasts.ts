@@ -1,9 +1,9 @@
 // Avisos rápidos no canto da janela: erro, sucesso, informação.
 
-import { invoke } from '@tauri-apps/api/core';
 import { create } from 'zustand';
 
 import { errorText } from '../i18n';
+import { api } from '../ipc/api';
 import type { IpcError } from '../ipc/types';
 
 export type ToastKind = 'error' | 'success' | 'info' | 'warning';
@@ -56,7 +56,7 @@ export function showError(error: unknown): void {
   const ipc = e && typeof e === 'object' && 'code' in e ? e : { code: 'internal', message: String(error) };
   const title = errorText(ipc);
   // O mesmo erro vai para o log do backend, para quem investiga pelo terminal.
-  void invoke('log_frontend', { level: 'warn', message: `${ipc.code}: ${ipc.message}` }).catch(() => undefined);
+  void api.app.log('warn', `${ipc.code}: ${ipc.message}`).catch(() => undefined);
   if (handlers.get(ipc.code)?.(ipc)) return;
   useToasts.getState().push({
     kind: 'error',

@@ -104,7 +104,12 @@ const WINDOW: Record<string, unknown> = {
   'plugin:window|show': null,
   'plugin:window|is_maximized': false,
   'plugin:window|is_fullscreen': false,
+  'plugin:window|minimize': null,
+  'plugin:window|toggle_maximize': null,
+  'plugin:window|close': null,
+  'plugin:window|destroy': null,
   'plugin:webview|set_webview_zoom': null,
+  'plugin:opener|open_url': null,
   splash_close: null,
   // O roteiro de fumaça da build de desenvolvimento: nenhum.
   dev_smoke_script: null,
@@ -117,6 +122,11 @@ export class Engine {
   readonly problems: string[] = [];
   /** Os erros que a interface mandou para o log do backend. */
   readonly errors: string[] = [];
+
+  /** O que a interface pediu à janela e ao sistema, na ordem. */
+  readonly desktop: { command: string; args: Args }[] = [];
+  /** O que a pessoa escolhe no próximo diálogo de arquivo; `null` cancela. */
+  chosen: string | null = null;
 
   private settings = structuredClone(SETTINGS);
   private clock = 1000;
@@ -134,6 +144,8 @@ export class Engine {
   }
 
   reply(command: string, args: Args): Reply {
+    if (command.startsWith('plugin:')) this.desktop.push({ command, args });
+    if (command === 'plugin:dialog|open') return { value: this.chosen };
     if (command in WINDOW) return { value: WINDOW[command] };
     if (command in this.commands) return this.commands[command](args);
     if (command === 'aurora_call') return this.method(args.method);
@@ -173,12 +185,18 @@ export class Engine {
     return [...entries.values()];
   }
 
+  /** Os pedidos de um comando da janela ou do sistema. */
+  asked(command: string): Args[] {
+    return this.desktop.filter((call) => call.command === command).map((call) => call.args);
+  }
+
   /** Os comandos da IDE (docs/IPC.md). */
   private readonly commands: Record<string, (args: Args) => Reply> = {
     app_info: () => ({ value: INFO }),
     toolchain_info: () => ({ value: TOOLCHAIN }),
     settings_get: () => ({ value: this.settings }),
     settings_set: ({ settings }) => ({ value: (this.settings = settings) }),
+    project_default_parent: () => ({ value: '/projects' }),
     recent_projects: () => ({
       value: this.settings.recent_projects.map((p): RecentStatus => ({ ...p, exists: this.files.has(p.spf) })),
     }),

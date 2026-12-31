@@ -3,12 +3,12 @@
 // preferências e o bundle, e os links. "Copiar informações" junta tudo num
 // texto, para anexar a um relato de problema.
 
-import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 import { BookOpen, Check, Copy, Download, ExternalLink, FolderOpen, Wrench } from 'lucide-react';
 import { Fragment, useState } from 'react';
 
 import { AURORA_CLI_DOCS, NIPSCERN_GITHUB, NIPSCERN_SITE, runAction, SAPHO_MANUAL } from '../../actions';
 import { t, useT } from '../../i18n';
+import { openUrl, revealInFolder } from '../../ipc/desktop';
 import type { AppInfo, ToolchainInfo } from '../../ipc/types';
 import { useApp } from '../../state/app';
 import { useEditor } from '../../state/editor';
@@ -55,7 +55,7 @@ function PathValue({ path }: { path: string | null | undefined }) {
   return (
     <dd className="about__path">
       <span className="mono">{path}</span>
-      <IconButton label={t('common.reveal')} onClick={() => void revealItemInDir(path).catch(showError)}>
+      <IconButton label={t('common.reveal')} onClick={() => void revealInFolder(path).catch(showError)}>
         <FolderOpen size={13} />
       </IconButton>
     </dd>
