@@ -8,6 +8,7 @@
 # - a janela: no Windows, a IDE compilada abre numa tela menor que a janela
 #   pedida, e a janela tem de caber nela; depois os testes de `tests/app` a
 #   usam, com o motor e as ferramentas de verdade;
+# - as ações dos workflows: cada uma fixada no SHA de um commit;
 # - os commits: nenhum com o Claude como autor ou co-autor.
 
 name: ci
@@ -18,6 +19,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -26,10 +30,10 @@ jobs:
     name: interface
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -52,18 +56,19 @@ jobs:
       # um servidor de verdade também rodam.
       AURORA_IDE_CLI: ${{ github.workspace }}/vendor/aurora/target/debug/aurora
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           components: rustfmt, clippy
       - name: Dependências do Tauri
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
             libayatana-appindicator3-dev libxdo-dev libssl-dev
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             src-tauri -> target
@@ -99,8 +104,6 @@ jobs:
     name: janela
     runs-on: windows-2022
     timeout-minutes: 45
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,11 +156,29 @@ jobs:
           path: test-results/**/trace.zip
           retention-days: 7
 
+  actions:
+    name: ações fixadas
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Uma tag ou um branch muda de lugar, e o código que roda aqui mudaria
+      # sem um commit neste repositório.
+      - name: Ações fixadas num commit
+        run: |
+          loose=$(grep -rnE '^ *(- +)?uses:' .github/workflows |
+            grep -vE 'uses: +(\./|[^@ ]+@[0-9a-f]{40} +# )' || true)
+          if [ -n "$loose" ]; then
+            echo "Ações sem o SHA inteiro do commit e a versão no comentário:"
+            echo "$loose"
+            exit 1
+          fi
+
   commits:
     name: sem co-autoria do Claude
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Autores e co-autores
