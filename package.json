@@ -9,7 +9,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
+    "test:ui": "playwright test -c playwright.ui.config.ts",
+    "record:engine": "node tests/ui/record.mjs",
     "test:app": "playwright test",
     "tauri": "tauri",
     "gen:types": "node scripts/gen-aurora-types.mjs"
@@ -35,9 +37,11 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "^2.12.1",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "ajv": "^8.21.0",
     "json-schema-to-typescript": "^16.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.5"

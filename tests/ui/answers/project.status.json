@@ -1,0 +1,66 @@
+{
+  "name": "com_erro",
+  "spf": "/projects/com_erro/com_erro.spf",
+  "root": "/projects/com_erro",
+  "synthesizable": [],
+  "testbenches": [],
+  "top_level": null,
+  "top_module": null,
+  "top_module_error": null,
+  "selected_testbench": null,
+  "testbench_module": null,
+  "wave_selection": [],
+  "unregistered": [],
+  "processors": [
+    {
+      "name": "conta",
+      "language": "cmm",
+      "dir": "/projects/com_erro/conta",
+      "source": "/projects/com_erro/conta/conta.cmm",
+      "output_dir": "/projects/com_erro/conta/conta",
+      "temp_dir": "/projects/com_erro/.aurora8/Temp/conta",
+      "frequency_mhz": 100,
+      "clocks": 2000,
+      "show_arrays": false,
+      "built": false,
+      "inputs": [],
+      "outputs": [],
+      "missing_inputs": [],
+      "waveform": null,
+      "generated": {
+        "verilog": null,
+        "testbench": null,
+        "assembly": null,
+        "memories": [],
+        "intermediates": []
+      }
+    },
+    {
+      "name": "filtro",
+      "language": "cpp",
+      "dir": "/projects/com_erro/filtro",
+      "source": "/projects/com_erro/filtro/filtro.cpp",
+      "output_dir": "/projects/com_erro/filtro/filtro",
+      "temp_dir": "/projects/com_erro/.aurora8/Temp/filtro",
+      "frequency_mhz": 100,
+      "clocks": 2000,
+      "show_arrays": false,
+      "built": false,
+      "inputs": [],
+      "outputs": [],
+      "missing_inputs": [],
+      "waveform": null,
+      "generated": {
+        "verilog": null,
+        "testbench": null,
+        "assembly": null,
+        "memories": [],
+        "intermediates": []
+      }
+    }
+  ],
+  "waveform": null,
+  "top_candidates": [],
+  "issues": [],
+  "reports_enabled": true
+}
