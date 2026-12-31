@@ -6,7 +6,8 @@
 #   com o `aurora` compilado do submódulo como servidor e as ferramentas da
 #   última release da AURORA como bundle;
 # - a janela: no Windows, a IDE compilada abre numa tela menor que a janela
-#   pedida, e a janela tem de caber nela;
+#   pedida, e a janela tem de caber nela; depois os testes de `tests/app` a
+#   usam, com o motor e as ferramentas de verdade;
 # - os commits: nenhum com o Claude como autor ou co-autor.
 
 name: ci
@@ -113,7 +114,9 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: src-tauri -> target
+          workspaces: |
+            src-tauri -> target
+            vendor/aurora -> target
       - run: npm ci --no-audit --no-fund
       # Com a interface embutida, como na release, mas sem otimizar.
       - name: Compilar a IDE
@@ -123,6 +126,32 @@ jobs:
       - name: A janela cabe na tela
         shell: powershell
         run: ./scripts/test-window.ps1 -Exe src-tauri/target/debug/aurora-ide.exe -RequireSmallScreen
+      - name: O aurora do submódulo
+        working-directory: vendor/aurora
+        run: cargo build -p aurora-cli
+      # Só as ferramentas que os testes usam, da última release da AURORA, numa
+      # pasta do runner e fora do PATH.
+      - name: Bundle da AURORA
+        shell: powershell
+        env:
+          AURORA_REPO: nipscernlab-sandbox/aurora
+          AURORA_SETUP_ARGS: >-
+            /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /TYPE=avancada
+            /COMPONENTS="aurora,yanc,icarus,surfer_aurora" /TASKS=""
+            /DIR="${{ runner.temp }}\aurora"
+        run: ./vendor/aurora/install.ps1
+      - name: A IDE com o motor de verdade
+        env:
+          AURORA_IDE_CLI: ${{ github.workspace }}\vendor\aurora\target\debug\aurora.exe
+          AURORA_TEST_BUNDLE: ${{ runner.temp }}\aurora\toolchain
+        run: npm run test:app
+      - name: Guardar a gravação da falha
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: janela
+          path: test-results/**/trace.zip
+          retention-days: 7
 
   commits:
     name: sem co-autoria do Claude

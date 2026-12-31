@@ -92,6 +92,7 @@ campos de texto, em `src/main.tsx`).
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
 | `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |
+| `npm run test:app` | no Windows, a IDE compilada com o motor de verdade: criar, salvar, compilar, ver o erro, simular, abrir a onda e fechar |
 | `npm run tauri build` | o aplicativo inteiro e os instaladores da plataforma |
 
 Os testes de `src-tauri/tests/flows.rs` rodam, pelo servidor da AURORA,
@@ -115,6 +116,23 @@ manifesto do nome antigo), pôr ao lado um `<nome>.exe.manifest` que pede o
 `Microsoft.Windows.Common-Controls` 6.0.0.0, pôr a pasta `target/debug` (a
 do `WebView2Loader.dll`) no `PATH` e rodar o `.exe` direto. O CI roda os
 testes no Linux, onde isso não acontece.
+
+Os testes de `tests/app` abrem a IDE compilada e a usam pela janela, com o
+Playwright. Cada um tem a sua pasta, em `test-results/`: as preferências vão
+para `AURORA_IDE_CONFIG_DIR`, e os dados da WebView, para
+`WEBVIEW2_USER_DATA_FOLDER`. As suas preferências e os seus projetos recentes
+não são usados. Compile antes a IDE e o `aurora` do submódulo (PowerShell):
+
+```powershell
+cargo build -p aurora-cli --manifest-path vendor/aurora/Cargo.toml
+npm run tauri -- build --debug --no-bundle
+$env:AURORA_IDE_CLI = "$PWD\vendor\aurora\target\debug\aurora.exe"
+$env:AURORA_TEST_BUNDLE = "$env:LOCALAPPDATA\Programs\AURORA\toolchain"
+npm run test:app
+```
+
+Ao falhar, o teste guarda em `test-results/` a gravação dos passos, que o
+`npx playwright show-trace` abre.
 
 Antes de mandar uma mudança: `typecheck`, `clippy` sem aviso, `cargo test`
 e, se mexeu na interface, abrir o Studio e passar pelo que mudou.

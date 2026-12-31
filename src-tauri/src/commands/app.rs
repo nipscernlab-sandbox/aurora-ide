@@ -48,7 +48,8 @@ pub async fn app_info(app: AppHandle) -> IpcResult<AppInfo> {
             .path()
             .app_config_dir()
             .ok()
-            .and_then(|d| Utf8PathBuf::from_path_buf(d).ok()),
+            .and_then(|d| Utf8PathBuf::from_path_buf(d).ok())
+            .map(crate::settings::config_dir),
         tauri_version: tauri::VERSION,
         webview_version: tauri::webview_version().ok(),
         debug: cfg!(debug_assertions),

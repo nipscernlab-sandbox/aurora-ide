@@ -89,6 +89,8 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
 - Numa tela menor que 1440x900 (um notebook de 2880x1800 a 200%, por
   exemplo), a janela abria com o topo fora da tela, sem os botões de
   minimizar, maximizar e fechar. Agora ela encolhe para caber (#5).
+- A variável `AURORA_IDE_CONFIG_DIR` escolhe a pasta das preferências, para
+  os testes não usarem as de quem usa a máquina (#7).
 
 ## [8.1.0] - 2026-11-09
 
