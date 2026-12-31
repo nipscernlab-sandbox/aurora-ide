@@ -1,0 +1,20 @@
+{
+  "path": "/home/user/AppData/Roaming/aurora/experimental.json",
+  "components": [
+    {
+      "feature": "fpga",
+      "enabled": false,
+      "description": "FPGA boards: the fpga.json connections, the virtual board, the Quartus Prime build and board programming"
+    },
+    {
+      "feature": "assistant",
+      "enabled": false,
+      "description": "AI assistant: aurora chat, the Assistant view of AURORA IDE and aurora mcp, the AURORA tools for an agent such as Claude Code"
+    },
+    {
+      "feature": "git",
+      "enabled": false,
+      "description": "Version control: the Source Control and Profile views of AURORA IDE, over the git installed on the machine, with GitHub sign-in"
+    }
+  ]
+}

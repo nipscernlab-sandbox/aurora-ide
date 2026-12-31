@@ -2,6 +2,8 @@
 #
 # - a interface: os tipos gerados do schema do submódulo, o TypeScript e o
 #   build do Vite;
+# - a interface no navegador: os testes de `tests/ui`, com o motor simulado e
+#   as respostas dele conferidas contra os schemas do submódulo;
 # - o backend: formato, clippy e os testes, inclusive os fluxos de verdade,
 #   com o `aurora` compilado do submódulo como servidor e as ferramentas da
 #   última release da AURORA como bundle;
@@ -47,7 +49,32 @@ jobs:
           npm run gen:types
           git diff --exit-code -- src/ipc/aurora-types.ts
       - name: TypeScript e Vite
-        run: npm run build
+        run: npm run typecheck && npm run build
+
+  browser:
+    name: interface no navegador
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Navegador
+        run: npx playwright install --with-deps chromium
+      - name: Testes da interface
+        run: npm run test:ui
+      - name: Guardar a gravação da falha
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interface
+          path: test-results/**/trace.zip
+          retention-days: 7
 
   backend:
     name: backend

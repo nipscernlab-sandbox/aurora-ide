@@ -2,8 +2,9 @@
 
 1. Prepare a máquina e rode o Studio: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 2. Entenda onde cada coisa mora: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-3. Antes de mandar: `npm run typecheck`, `cd src-tauri && cargo clippy` sem
-   aviso, `cargo test`, e abra o Studio para passar pelo que mudou.
+3. Antes de mandar: `npm run typecheck`, `npm run test:ui`,
+   `cd src-tauri && cargo clippy` sem aviso, `cargo test`, e abra o Studio
+   para passar pelo que mudou.
 4. Mudou um comando do backend: atualize [docs/IPC.md](docs/IPC.md).
    Mudou o estado de um recurso da AURORA: atualize
    [docs/AURORA_PARITY.md](docs/AURORA_PARITY.md). Mudou algo visível:

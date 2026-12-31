@@ -10,14 +10,16 @@ The organization owner responsible for the project is named in [`CODEOWNERS`](CO
 
 ## The checks to run
 
-There is no single command yet. These run what the `interface` and `backend` jobs of [`ci.yml`](.github/workflows/ci.yml) run:
+There is no single command yet. These run what the `interface`, `interface no navegador` and `backend` jobs of [`ci.yml`](.github/workflows/ci.yml) run:
 
 ```sh
 git submodule update --init
 npm ci
 npm run gen:types
 git diff --exit-code -- src/ipc/aurora-types.ts
+npm run typecheck
 npm run build
+npm run test:ui
 cargo build -p aurora-cli --manifest-path vendor/aurora/Cargo.toml
 cd src-tauri
 cargo fmt --check
@@ -25,7 +27,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-They are green before every push. The tests of whole flows are skipped, with a warning, when no AURORA toolchain is found: set `AURORA_TEST_BUNDLE`, as [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) explains in section 3. The same section has the tests of the window, which run only on Windows.
+They are green before every push. The tests of whole flows are skipped, with a warning, when no AURORA toolchain is found: set `AURORA_TEST_BUNDLE`, as [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) explains in section 3. `npm run test:ui` needs a browser, `npx playwright install chromium`. The same section has the tests of the window, which run only on Windows.
 
 ## Where the truth lives
 

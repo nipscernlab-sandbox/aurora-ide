@@ -87,13 +87,32 @@ campos de texto, em `src/main.tsx`).
 
 | Comando | O que confere |
 |---|---|
-| `npm run typecheck` | os tipos da interface |
+| `npm run typecheck` | os tipos da interface e dos testes |
 | `npm run build` | os tipos e o empacotamento da interface (Vite) |
+| `npm run test:ui` | a interface num navegador, com o motor simulado: abrir, editar e salvar, ver um erro de compilação |
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
 | `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |
 | `npm run test:app` | no Windows, a IDE compilada com o motor de verdade: criar, salvar, compilar, ver o erro, simular, abrir a onda e fechar |
 | `npm run tauri build` | o aplicativo inteiro e os instaladores da plataforma |
+
+Os testes de `tests/ui` abrem a interface compilada num navegador comum, sem o
+Tauri, o backend nem o motor. Quem responde é o motor simulado
+(`tests/ui/engine.ts`), o único lugar com respostas inventadas:
+
+- as respostas do motor estão em `tests/ui/answers/`, gravadas do motor de
+  verdade, e cada uma é conferida contra `vendor/aurora/docs/schema` ao ser
+  usada. Se o submódulo mudar uma delas, o teste falha e diz qual: compile o
+  motor, rode `npm run record:engine` com `AURORA_TEST_BUNDLE` e confira o
+  diff;
+- as respostas da IDE (preferências, arquivos, janela) são tipadas pelos tipos
+  da interface. Elas não têm schema: uma mudança no backend precisa ser feita
+  em `src/ipc/types.ts` para o `typecheck` a ver;
+- uma chamada que o simulado não conhece, ou um erro no console, reprova o
+  teste.
+
+O navegador vem com `npx playwright install chromium`. Para usar um já
+instalado, `AURORA_TEST_BROWSER=msedge` (ou `chrome`).
 
 Os testes de `src-tauri/tests/flows.rs` rodam, pelo servidor da AURORA,
 check, sim, synth e build sobre cópias dos exemplos da AURORA, a correção de
