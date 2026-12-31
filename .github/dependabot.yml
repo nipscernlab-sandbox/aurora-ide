@@ -5,6 +5,8 @@
 # lado numa versão menor diferente do outro, e o Dependabot abre um pull
 # request para cada lado. Quando a versão menor muda, os dois têm de ser
 # juntados num só, à mão; o resto das atualizações não espera por isso.
+# O grupo `minor` precisa excluir o Tauri: sem uma lista de nomes, ele ganha de
+# um grupo com `*` na escolha do Dependabot.
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -22,6 +24,9 @@ updates:
           - minor
           - patch
       minor:
+        exclude-patterns:
+          - "tauri"
+          - "tauri-*"
         update-types:
           - minor
           - patch
@@ -39,6 +44,8 @@ updates:
           - minor
           - patch
       minor:
+        exclude-patterns:
+          - "@tauri-apps/*"
         update-types:
           - minor
           - patch
