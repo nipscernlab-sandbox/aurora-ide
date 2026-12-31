@@ -37,6 +37,20 @@ async function until<T>(what: string, ms: number, probe: () => T | undefined | P
   }
 }
 
+/** A porta que a WebView escreveu em `file`, ou nada enquanto ela não acabou
+ * de escrever: o arquivo ainda não existe, está preso por ela (EBUSY) ou só
+ * tem a primeira das duas linhas, e a porta pode estar pela metade. */
+function debugPort(file: string): string | undefined {
+  try {
+    const [port, target] = readFileSync(file, 'utf8').split('\n');
+    return target ? port.trim() : undefined;
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'EBUSY') return undefined;
+    throw error;
+  }
+}
+
 const running = (ide: ChildProcess) => ide.exitCode === null && ide.signalCode === null;
 
 export const test = base.extend<{ example: string | null; ide: Ide }>({
@@ -90,7 +104,7 @@ export const test = base.extend<{ example: string | null; ide: Ide }>({
       const portFile = path.join(webview, 'EBWebView', 'DevToolsActivePort');
       const port = await until('a porta da WebView', 30_000, () => {
         if (!running(child)) throw new Error(`A IDE saiu ao abrir (código ${child.exitCode})`);
-        return existsSync(portFile) ? readFileSync(portFile, 'utf8').split('\n')[0].trim() || undefined : undefined;
+        return debugPort(portFile);
       });
       browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
       const context = browser.contexts()[0];

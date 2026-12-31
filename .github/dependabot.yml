@@ -1,5 +1,10 @@
 # Um pull request por semana para cada grupo; uma versão principal nova vem
 # num pull request próprio.
+#
+# O Tauri vem num grupo só dele, no Cargo e no npm: o `tauri build` recusa um
+# lado numa versão menor diferente do outro, e o Dependabot abre um pull
+# request para cada lado. Quando a versão menor muda, os dois têm de ser
+# juntados num só, à mão; o resto das atualizações não espera por isso.
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -9,6 +14,13 @@ updates:
     commit-message:
       prefix: build
     groups:
+      tauri:
+        patterns:
+          - "tauri"
+          - "tauri-*"
+        update-types:
+          - minor
+          - patch
       minor:
         update-types:
           - minor
@@ -20,6 +32,12 @@ updates:
     commit-message:
       prefix: build
     groups:
+      tauri:
+        patterns:
+          - "@tauri-apps/*"
+        update-types:
+          - minor
+          - patch
       minor:
         update-types:
           - minor
