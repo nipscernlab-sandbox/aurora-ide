@@ -62,6 +62,7 @@ import { resetLayout, restoreLayout, saveLayout, saveLayoutAs } from './state/sa
 import { useSettingsPage } from './state/settingsPage';
 import { guarded, showError, useToasts } from './state/toasts';
 import { useTour } from './state/tour';
+import { useUpdates } from './state/updates';
 import { openWaveTab, waveInTab } from './state/waves';
 import { fastSimulationRequest, useWatch } from './state/watch';
 import { toggledMode } from './themes';
@@ -822,7 +823,12 @@ export const ACTIONS: Action[] = [
     id: 'checkUpdates',
     label: 'action.checkUpdates',
     category: 'tools',
-    run: () => useEditor.getState().openView('toolchain', { check: String(Date.now()) }),
+    // A aba só mostra o resultado: pedir a busca por ela falhava com a aba já
+    // aberta.
+    run: () => {
+      useEditor.getState().openView('toolchain');
+      void useUpdates.getState().check();
+    },
   },
   { id: 'history', label: 'action.history', category: 'tools', keys: 'Ctrl+Shift+H', enabled: hasSpf, run: () => reveal('reports') },
   {

@@ -252,12 +252,25 @@ test('o modo Vim liga e desliga, e um JSON é formatado', { tag: ['@toggleVim', 
 
 test('as ferramentas, a instalação de componentes e a busca de versão nova', { tag: ['@toolchain', '@installComponents', '@checkUpdates'] }, async ({ page, engine }) => {
   const tools = page.locator('.toolchain');
-  await command(page, 'Check for updates');
-  await expect(tools).toContainText('No newer AURORA published. Latest release: 1.0.0.');
-  await page.keyboard.press('Control+w');
-  await expect(tools).toHaveCount(0);
   await command(page, 'AURORA tools');
   await expect(tools).toContainText('/opt/aurora/toolchain');
+  expect(engine.updateChecks).toBe(0);
+  // Com a aba já aberta, e também com ela fechada.
+  await command(page, 'Check for updates');
+  await expect(tools).toContainText('No newer AURORA published. Latest release: 1.0.0.');
+  expect(engine.updateChecks).toBe(1);
+  await page.keyboard.press('Control+w');
+  await expect(tools).toHaveCount(0);
+  await command(page, 'Check for updates');
+  await expect(tools).toBeVisible();
+  await expect.poll(() => engine.updateChecks).toBe(2);
+
+  // Voltar à aba não procura de novo.
+  await command(page, 'About AURORA IDE');
+  await expect(tools).toHaveCount(0);
+  await tab(page, 'AURORA tools').click();
+  await expect(tools).toBeVisible();
+  expect(engine.updateChecks).toBe(2);
 
   await command(page, 'Install components...');
   const dialog = page.getByRole('dialog', { name: 'Install bundle components' });

@@ -19,7 +19,7 @@ import { guarded } from '../../state/toasts';
 import { offerUpdate, useUpdates } from '../../state/updates';
 import { Badge, Button, Spinner } from '../common';
 
-export function ToolchainView({ checkToken }: { checkToken: string | null }) {
+export function ToolchainView() {
   const t = useT();
   const info = useApp((s) => s.toolchain);
   const running = useJobs((s) => s.running);
@@ -40,10 +40,6 @@ export function ToolchainView({ checkToken }: { checkToken: string | null }) {
   };
 
   const checkUpdates = () => void useUpdates.getState().check();
-
-  useEffect(() => {
-    if (checkToken) checkUpdates();
-  }, [checkToken]);
 
   // A saída rola para o fim a cada linha nova.
   useEffect(() => {
