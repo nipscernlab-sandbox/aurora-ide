@@ -3,7 +3,7 @@
 // usa a máquina é lido nem mudado.
 
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -33,6 +33,9 @@ export interface Ide {
   succeeded(flow: string): Promise<void>;
   /** A IDE saiu sozinha. */
   closed(): Promise<void>;
+  /** Abre de novo a IDE que acabou de sair, com as mesmas pastas. A `page`
+   * passa a ser a da janela nova. */
+  reopen(): Promise<void>;
 }
 
 /** O que a IDE pede a um diálogo de arquivo (os campos do plugin do Tauri). */
@@ -67,7 +70,7 @@ function debugPort(file: string): string | undefined {
   }
 }
 
-const running = (ide: ChildProcess) => ide.exitCode === null && ide.signalCode === null;
+const running = (ide?: ChildProcess) => !!ide && ide.exitCode === null && ide.signalCode === null;
 
 /** Copia um projeto de `vendor/aurora/examples` para `projects`; devolve o .spf. */
 export async function copyExample(example: string, projects: string): Promise<string> {
@@ -113,27 +116,31 @@ async function openIde(
   );
 
   const bundle = process.env.AURORA_TEST_BUNDLE;
+  const portFile = path.join(webview, 'EBWebView', 'DevToolsActivePort');
   let log = '';
-  const child = spawn(EXE, [], {
-    cwd: home,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      ...(bundle ? { AURORA_TOOLCHAIN: bundle } : {}),
-      AURORA_IDE_CONFIG_DIR: config,
-      WEBVIEW2_USER_DATA_FOLDER: webview,
-      // Porta 0: a WebView escolhe uma livre e a escreve em
-      // DevToolsActivePort.
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0',
-    },
-  });
-  for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => (log += data));
-
+  let child!: ChildProcess;
   let browser: Browser | undefined;
-  try {
-    const portFile = path.join(webview, 'EBWebView', 'DevToolsActivePort');
+
+  /** Inicia a IDE e devolve a janela principal, já desenhada. */
+  const launch = async (): Promise<Page> => {
+    const started = spawn(EXE, [], {
+      cwd: home,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        ...(bundle ? { AURORA_TOOLCHAIN: bundle } : {}),
+        AURORA_IDE_CONFIG_DIR: config,
+        WEBVIEW2_USER_DATA_FOLDER: webview,
+        // Porta 0: a WebView escolhe uma livre e a escreve em
+        // DevToolsActivePort.
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0',
+      },
+    });
+    child = started;
+    for (const stream of [started.stdout, started.stderr]) stream.on('data', (data) => (log += data));
+
     const port = await until('a porta da WebView', 30_000, () => {
-      if (!running(child)) throw new Error(`A IDE saiu ao abrir (código ${child.exitCode})`);
+      if (!running(started)) throw new Error(`A IDE saiu ao abrir (código ${started.exitCode})`);
       return debugPort(portFile);
     });
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
@@ -153,21 +160,25 @@ async function openIde(
     await context.tracing.start({ screenshots: true, snapshots: true });
     // Um elemento que não aparece falha logo, com o nome dele no erro.
     page.setDefaultTimeout(15_000);
+    return page;
+  };
 
+  try {
+    const page = await launch();
     const ide: Ide = {
       page,
       projects,
       settings: () => JSON.parse(readFileSync(path.join(config, 'settings.json'), 'utf8')) as Settings,
       command: async (name) => {
-        await page.keyboard.press('Control+Shift+P');
-        const palette = page.getByRole('dialog');
+        await ide.page.keyboard.press('Control+Shift+P');
+        const palette = ide.page.getByRole('dialog');
         await palette.getByRole('textbox').fill(name);
         await palette.getByRole('button', { name }).click();
       },
       write: async (text) => {
-        await page.locator('.monaco-editor .view-lines').first().click();
-        await page.keyboard.press('Control+A');
-        await page.keyboard.insertText(text);
+        await ide.page.locator('.monaco-editor .view-lines').first().click();
+        await ide.page.keyboard.press('Control+A');
+        await ide.page.keyboard.insertText(text);
       },
       answerDialog: async (kind, chosen, action) => {
         // Um diálogo do sistema fica fora do alcance do Playwright. Mas a
@@ -176,7 +187,7 @@ async function openIde(
         // pedido no lugar dele. O `route` do Playwright não serve: a WebView2
         // entrega o pedido ao programa antes de ele o ver. O resto da IDE é o
         // de verdade, e ela não tem nenhum caminho só para os testes.
-        const dialog = await page.evaluateHandle(
+        const dialog = await ide.page.evaluateHandle(
           ([command, answer]) => {
             const real = window.fetch;
             const state = { asked: undefined as DialogOptions | undefined, restore: () => void (window.fetch = real) };
@@ -201,11 +212,19 @@ async function openIde(
         }
       },
       succeeded: async (flow) => {
-        const last = page.locator('.statusbar').getByText(/^Last: /);
+        const last = ide.page.locator('.statusbar').getByText(/^Last: /);
         await expect(last).toContainText(`Last: ${flow} ok`, { timeout: 60_000 });
       },
       closed: async () => {
         await until('a IDE sair', 15_000, () => (running(child) ? undefined : true));
+      },
+      reopen: async () => {
+        await ide.closed();
+        // A WebView sai um pouco depois da IDE. Abrir antes disso usaria a
+        // dela, e a porta do arquivo seria a antiga.
+        await until('a WebView sair', 15_000, () => (browser?.isConnected() ? undefined : true));
+        rmSync(portFile, { force: true, maxRetries: 50, retryDelay: 100 });
+        ide.page = await launch();
       },
     };
     await use(ide);
