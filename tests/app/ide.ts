@@ -7,7 +7,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
 import path from 'node:path';
 
-import { chromium, expect, test as base, type Browser, type Page } from '@playwright/test';
+import { chromium, expect, test as base, type Browser, type Page, type TestInfo } from '@playwright/test';
+
+import type { Settings } from '../../src/ipc/types';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const EXE = path.resolve(ROOT, process.env.AURORA_IDE_EXE ?? 'src-tauri/target/debug/aurora-ide.exe');
@@ -15,16 +17,30 @@ const EXAMPLES = path.join(ROOT, 'vendor/aurora/examples');
 
 export interface Ide {
   page: Page;
+  /** As preferências como estão no disco. */
+  settings(): Settings;
   /** A pasta onde o teste cria os projetos. */
   projects: string;
   /** Roda uma ação pela paleta de comandos, pelo nome que a pessoa lê. */
   command(name: string): Promise<void>;
   /** Troca o texto do editor ativo. */
   write(text: string): Promise<void>;
+  /** Faz `action`, que abre um diálogo de arquivo do sistema, e responde a ele
+   * com `chosen` (`null` cancela). O diálogo não chega a abrir. Devolve o que
+   * a IDE pediu a ele. */
+  answerDialog(kind: 'open' | 'save', chosen: string | null, action: () => Promise<void>): Promise<DialogOptions>;
   /** Espera a operação `flow` terminar bem, pela barra de status. */
   succeeded(flow: string): Promise<void>;
   /** A IDE saiu sozinha. */
   closed(): Promise<void>;
+}
+
+/** O que a IDE pede a um diálogo de arquivo (os campos do plugin do Tauri). */
+export interface DialogOptions {
+  directory?: boolean;
+  multiple?: boolean;
+  defaultPath?: string;
+  filters?: { name: string; extensions: string[] }[];
 }
 
 async function until<T>(what: string, ms: number, probe: () => T | undefined | Promise<T | undefined>): Promise<T> {
@@ -53,119 +69,164 @@ function debugPort(file: string): string | undefined {
 
 const running = (ide: ChildProcess) => ide.exitCode === null && ide.signalCode === null;
 
-export const test = base.extend<{ example: string | null; ide: Ide }>({
+/** Copia um projeto de `vendor/aurora/examples` para `projects`; devolve o .spf. */
+export async function copyExample(example: string, projects: string): Promise<string> {
+  // O cpSync do Node 22 erra o nome de uma pasta com acento no Windows.
+  await cp(path.join(EXAMPLES, example), path.join(projects, example), { recursive: true });
+  return path.join(projects, example, `${example}.spf`);
+}
+
+export const test = base.extend<{ example: string | null; ide: Ide; secondIde: Ide }>({
   /** Um projeto de `vendor/aurora/examples` que já abre com a IDE. */
   example: [null, { option: true }],
-
-  ide: async ({ example }, use, testInfo) => {
-    if (!existsSync(EXE)) throw new Error(`Compile a IDE antes: ${EXE} não existe`);
-    const home = testInfo.outputPath('ide');
-    const config = path.join(home, 'config');
-    const webview = path.join(home, 'webview');
-    const projects = path.join(home, 'projetos');
-    for (const dir of [config, webview, projects]) mkdirSync(dir, { recursive: true });
-
-    const recent = [];
-    if (example) {
-      // O cpSync do Node 22 erra o nome de uma pasta com acento no Windows.
-      await cp(path.join(EXAMPLES, example), path.join(projects, example), { recursive: true });
-      recent.push({ spf: path.join(projects, example, `${example}.spf`), name: example, opened_at_ms: 1 });
-    }
-    writeFileSync(
-      path.join(config, 'settings.json'),
-      JSON.stringify({
-        language: 'en',
-        tour_done: true,
-        check_updates: false,
-        restore_last_project: example !== null,
-        recent_projects: recent,
-      }),
-    );
-
-    const bundle = process.env.AURORA_TEST_BUNDLE;
-    let log = '';
-    const child = spawn(EXE, [], {
-      cwd: home,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        ...(bundle ? { AURORA_TOOLCHAIN: bundle } : {}),
-        AURORA_IDE_CONFIG_DIR: config,
-        WEBVIEW2_USER_DATA_FOLDER: webview,
-        // Porta 0: a WebView escolhe uma livre e a escreve em
-        // DevToolsActivePort.
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0',
-      },
-    });
-    for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => (log += data));
-
-    let browser: Browser | undefined;
-    try {
-      const portFile = path.join(webview, 'EBWebView', 'DevToolsActivePort');
-      const port = await until('a porta da WebView', 30_000, () => {
-        if (!running(child)) throw new Error(`A IDE saiu ao abrir (código ${child.exitCode})`);
-        return debugPort(portFile);
-      });
-      browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-      const context = browser.contexts()[0];
-
-      // A IDE está pronta quando a interface está desenhada e o splash fechou.
-      // Só o splash não basta: por um instante a janela principal existe e
-      // ele ainda não.
-      const page = await until('a janela principal', 30_000, async () => {
-        const pages = context.pages();
-        if (pages.some((p) => p.url().includes('splash.html'))) return undefined;
-        const main = pages.find((p) => p.url().startsWith('http'));
-        return main && (await main.locator('.statusbar').count()) > 0 ? main : undefined;
-      });
-
-      // Só agora: com a janela ainda carregando, ligar a gravação pode travar.
-      await context.tracing.start({ screenshots: true, snapshots: true });
-      // Um elemento que não aparece falha logo, com o nome dele no erro.
-      page.setDefaultTimeout(15_000);
-
-      const ide: Ide = {
-        page,
-        projects,
-        command: async (name) => {
-          await page.keyboard.press('Control+Shift+P');
-          const palette = page.getByRole('dialog');
-          await palette.getByRole('textbox').fill(name);
-          await palette.getByRole('button', { name }).click();
-        },
-        write: async (text) => {
-          await page.locator('.monaco-editor .view-lines').first().click();
-          await page.keyboard.press('Control+A');
-          await page.keyboard.insertText(text);
-        },
-        succeeded: async (flow) => {
-          const last = page.locator('.statusbar').getByText(/^Last: /);
-          await expect(last).toContainText(`Last: ${flow} ok`, { timeout: 60_000 });
-        },
-        closed: async () => {
-          await until('a IDE sair', 15_000, () => (running(child) ? undefined : true));
-        },
-      };
-      await use(ide);
-    } finally {
-      const failed = testInfo.status !== testInfo.expectedStatus;
-      if (browser && running(child)) {
-        const trace = failed ? testInfo.outputPath('trace.zip') : undefined;
-        await browser.contexts()[0]?.tracing.stop({ path: trace }).catch(() => undefined);
-        if (trace && existsSync(trace)) await testInfo.attach('trace', { path: trace });
-      }
-      if (failed) await testInfo.attach('ide.log', { body: log, contentType: 'text/plain' });
-      await browser?.close().catch(() => undefined);
-      // Só o processo aberto aqui, com o que ele iniciou.
-      if (running(child)) {
-        try {
-          execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-        } catch {
-          // Já tinha saído.
-        }
-      }
-    }
-  },
+  ide: async ({ example }, use, testInfo) => openIde('ide', example, use, testInfo),
+  /** Outra IDE, aberta ao mesmo tempo, com as pastas dela. */
+  secondIde: async ({}, use, testInfo) => openIde('ide-2', null, use, testInfo),
 });
+
+async function openIde(
+  name: string,
+  example: string | null,
+  use: (ide: Ide) => Promise<void>,
+  testInfo: TestInfo,
+): Promise<void> {
+  if (!existsSync(EXE)) throw new Error(`Compile a IDE antes: ${EXE} não existe`);
+  const home = testInfo.outputPath(name);
+  const config = path.join(home, 'config');
+  const webview = path.join(home, 'webview');
+  const projects = path.join(home, 'projetos');
+  for (const dir of [config, webview, projects]) mkdirSync(dir, { recursive: true });
+
+  const recent = [];
+  if (example) {
+    recent.push({ spf: await copyExample(example, projects), name: example, opened_at_ms: 1 });
+  }
+  writeFileSync(
+    path.join(config, 'settings.json'),
+    JSON.stringify({
+      language: 'en',
+      tour_done: true,
+      check_updates: false,
+      restore_last_project: example !== null,
+      recent_projects: recent,
+    }),
+  );
+
+  const bundle = process.env.AURORA_TEST_BUNDLE;
+  let log = '';
+  const child = spawn(EXE, [], {
+    cwd: home,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      ...(bundle ? { AURORA_TOOLCHAIN: bundle } : {}),
+      AURORA_IDE_CONFIG_DIR: config,
+      WEBVIEW2_USER_DATA_FOLDER: webview,
+      // Porta 0: a WebView escolhe uma livre e a escreve em
+      // DevToolsActivePort.
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0',
+    },
+  });
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (data) => (log += data));
+
+  let browser: Browser | undefined;
+  try {
+    const portFile = path.join(webview, 'EBWebView', 'DevToolsActivePort');
+    const port = await until('a porta da WebView', 30_000, () => {
+      if (!running(child)) throw new Error(`A IDE saiu ao abrir (código ${child.exitCode})`);
+      return debugPort(portFile);
+    });
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+    const context = browser.contexts()[0];
+
+    // A IDE está pronta quando a interface está desenhada e o splash fechou.
+    // Só o splash não basta: por um instante a janela principal existe e
+    // ele ainda não.
+    const page = await until('a janela principal', 30_000, async () => {
+      const pages = context.pages();
+      if (pages.some((p) => p.url().includes('splash.html'))) return undefined;
+      const main = pages.find((p) => p.url().startsWith('http'));
+      return main && (await main.locator('.statusbar').count()) > 0 ? main : undefined;
+    });
+
+    // Só agora: com a janela ainda carregando, ligar a gravação pode travar.
+    await context.tracing.start({ screenshots: true, snapshots: true });
+    // Um elemento que não aparece falha logo, com o nome dele no erro.
+    page.setDefaultTimeout(15_000);
+
+    const ide: Ide = {
+      page,
+      projects,
+      settings: () => JSON.parse(readFileSync(path.join(config, 'settings.json'), 'utf8')) as Settings,
+      command: async (name) => {
+        await page.keyboard.press('Control+Shift+P');
+        const palette = page.getByRole('dialog');
+        await palette.getByRole('textbox').fill(name);
+        await palette.getByRole('button', { name }).click();
+      },
+      write: async (text) => {
+        await page.locator('.monaco-editor .view-lines').first().click();
+        await page.keyboard.press('Control+A');
+        await page.keyboard.insertText(text);
+      },
+      answerDialog: async (kind, chosen, action) => {
+        // Um diálogo do sistema fica fora do alcance do Playwright. Mas a
+        // interface pede cada comando ao Tauri com o `fetch` da página
+        // (`ipc-protocol.js`, no crate `tauri`), e o teste responde a esse
+        // pedido no lugar dele. O `route` do Playwright não serve: a WebView2
+        // entrega o pedido ao programa antes de ele o ver. O resto da IDE é o
+        // de verdade, e ela não tem nenhum caminho só para os testes.
+        const dialog = await page.evaluateHandle(
+          ([command, answer]) => {
+            const real = window.fetch;
+            const state = { asked: undefined as DialogOptions | undefined, restore: () => void (window.fetch = real) };
+            window.fetch = async (input, init) => {
+              if (!String(input).endsWith(`/${encodeURIComponent(command)}`)) return real(input, init);
+              state.restore();
+              state.asked = (JSON.parse(String(init?.body)) as { options: DialogOptions }).options;
+              return new Response(JSON.stringify(answer), {
+                headers: { 'Content-Type': 'application/json', 'Tauri-Response': 'ok' },
+              });
+            };
+            return state;
+          },
+          [`plugin:dialog|${kind}`, chosen] as const,
+        );
+        try {
+          await action();
+          return await until(`o diálogo ${kind}`, 15_000, () => dialog.evaluate((state) => state.asked));
+        } finally {
+          await dialog.evaluate((state) => state.restore());
+          await dialog.dispose();
+        }
+      },
+      succeeded: async (flow) => {
+        const last = page.locator('.statusbar').getByText(/^Last: /);
+        await expect(last).toContainText(`Last: ${flow} ok`, { timeout: 60_000 });
+      },
+      closed: async () => {
+        await until('a IDE sair', 15_000, () => (running(child) ? undefined : true));
+      },
+    };
+    await use(ide);
+  } finally {
+    const failed = testInfo.status !== testInfo.expectedStatus;
+    if (browser && running(child)) {
+      const trace = failed ? testInfo.outputPath(name, 'trace.zip') : undefined;
+      await browser.contexts()[0]?.tracing.stop({ path: trace }).catch(() => undefined);
+      if (trace && existsSync(trace)) await testInfo.attach(`trace-${name}`, { path: trace });
+    }
+    if (failed) await testInfo.attach(`${name}.log`, { body: log, contentType: 'text/plain' });
+    await browser?.close().catch(() => undefined);
+    // Só o processo aberto aqui, com o que ele iniciou.
+    if (running(child)) {
+      try {
+        execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+      } catch {
+        // Já tinha saído.
+      }
+    }
+  }
+}
 
 export { expect };

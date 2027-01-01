@@ -11,8 +11,7 @@ devolve. São duas coisas:
   resposta dele. O projeto, os processadores, o histórico, os sinais da
   onda, a placa FPGA, os exercícios e o controle de versão passam por aqui.
 
-Na interface, cada coisa tem uma função em `src/ipc/api.ts`, menos
-`log_frontend` e `dev_smoke_script`, chamados com `invoke` direto; os tipos
+Na interface, cada coisa tem uma função em `src/ipc/api.ts`; os tipos
 estão em `src/ipc/types.ts` (os do Studio) e `src/ipc/aurora-types.ts` (os do
 protocolo, gerados do schema da AURORA).
 
