@@ -118,6 +118,8 @@ const WINDOW: Record<string, unknown> = {
 export class Engine {
   /** Os arquivos do projeto, pelo caminho. */
   readonly files = new Map<string, { content: string; modified: number }>();
+  /** As pastas vazias, criadas pela interface. */
+  readonly folders = new Set<string>();
   /** O que o motor não soube responder, ou respondeu fora do schema. */
   readonly problems: string[] = [];
   /** Os erros que a interface mandou para o log do backend. */
@@ -189,6 +191,11 @@ export class Engine {
         testbench_name: false,
       });
     }
+    for (const made of this.folders) {
+      const name = made.slice(dir.length + 1);
+      if (path.posix.dirname(made) !== dir || entries.has(name)) continue;
+      entries.set(name, { name, path: made, is_dir: true, hidden: false, testbench_name: false });
+    }
     return [...entries.values()];
   }
 
@@ -218,6 +225,7 @@ export class Engine {
       this.problems.push(...checkResult('project.status', value));
       return { value };
     },
+    project_close: () => ({ value: null }),
 
     fs_read_dir: ({ path: dir }) => ({ value: this.folder(dir) }),
     fs_list_files: () => ({ value: [...this.files.keys()] }),
@@ -252,6 +260,18 @@ export class Engine {
       return { value: this.clock };
     },
 
+    fs_create_file: ({ path: file, content }) => {
+      if (this.files.has(file)) return { error: { code: 'exists', message: `${file} already exists` } };
+      this.files.set(file, { content: content ?? '', modified: ++this.clock });
+      return { value: null };
+    },
+    fs_create_dir: ({ path: dir }) => {
+      if (this.folders.has(dir) || this.folder(dir).length > 0) {
+        return { error: { code: 'exists', message: `${dir} already exists` } };
+      }
+      this.folders.add(dir);
+      return { value: null };
+    },
     fs_trash: ({ path: target }) => {
       const gone = [...this.files.keys()].filter((file) => file === target || file.startsWith(`${target}/`));
       if (gone.length === 0) return this.missing(target);

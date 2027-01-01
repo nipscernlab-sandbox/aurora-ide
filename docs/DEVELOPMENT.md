@@ -91,11 +91,11 @@ campos de texto, em `src/main.tsx`).
 | `npm run check:actions -- origin/main` | que a lista das ações sem teste só diminui |
 | `npm run typecheck` | os tipos da interface e dos testes |
 | `npm run build` | os tipos e o empacotamento da interface (Vite) |
-| `npm run test:ui` | a interface num navegador, com o motor simulado: abrir, editar e salvar, ver um erro de compilação, os botões da janela, fechar com um arquivo não salvo, soltar um arquivo, o diálogo de abrir, um link da ajuda, o editor dividido, arrastar abas, o realce do C±, apagar um arquivo, as preferências e os botões das barras em janelas estreitas |
+| `npm run test:ui` | a interface num navegador, com o motor simulado: criar, abrir, editar, salvar e fechar arquivos e projetos, desfazer, buscar e substituir, ver um erro de compilação, os botões da janela, fechar com um arquivo não salvo, soltar um arquivo, o diálogo de abrir, um link da ajuda, o editor dividido, arrastar abas, o realce do C±, apagar um arquivo, as preferências e os botões das barras em janelas estreitas |
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
 | `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |
-| `npm run test:app` | no Windows, a IDE compilada com o motor de verdade: criar, salvar, compilar, ver o erro, simular, abrir a onda, responder aos diálogos de arquivo, fechar e reabrir, um arquivo mudado por outro programa, renomear, converter um projeto antigo, um processador em C++ e o terminal, os sinais da onda, parar uma simulação, sintetizar e exportar o esquemático, e tirar um processador; e o caminho de um aluno só com o mouse (`clicks.spec.ts`) |
+| `npm run test:app` | no Windows, a IDE compilada com o motor de verdade: criar, salvar, compilar, ver o erro, simular, abrir a onda, responder aos diálogos de arquivo, fechar e reabrir, um arquivo mudado por outro programa, renomear, buscar no projeto, converter para UTF-8, converter um projeto antigo, um processador em C++ e o terminal, os sinais da onda, parar uma simulação, sintetizar e exportar o esquemático, e tirar um processador; e o caminho de um aluno só com o mouse (`clicks.spec.ts`) |
 | `npm run tauri build` | o aplicativo inteiro e os instaladores da plataforma |
 
 Os testes de `tests/ui` abrem a interface compilada num navegador comum, sem o
