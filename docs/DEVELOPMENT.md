@@ -91,7 +91,7 @@ campos de texto, em `src/main.tsx`).
 | `npm run check:actions -- origin/main` | que a lista das ações sem teste só diminui |
 | `npm run typecheck` | os tipos da interface e dos testes |
 | `npm run build` | os tipos e o empacotamento da interface (Vite) |
-| `npm run test:ui` | a interface num navegador, com o motor simulado: criar, abrir, editar, salvar e fechar arquivos e projetos, desfazer, buscar e substituir, ver um erro de compilação, os botões da janela, fechar com um arquivo não salvo, soltar um arquivo, o diálogo de abrir, um link da ajuda, o editor dividido, arrastar abas, o realce do C±, apagar um arquivo, as preferências e os botões das barras em janelas estreitas |
+| `npm run test:ui` | a interface num navegador, com o motor simulado: criar, abrir, editar, salvar e fechar arquivos e projetos, desfazer, buscar e substituir, ver um erro de compilação, os botões da janela, fechar com um arquivo não salvo, soltar um arquivo, o diálogo de abrir, um link da ajuda, o editor dividido, arrastar abas, o realce do C±, apagar um arquivo, as preferências, os botões das barras em janelas estreitas, as vistas, as regiões, as barras, os layouts com nome, o zoom, o tema, o zen, os grupos do editor, o Vim, as ferramentas e a ajuda |
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
 | `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |
