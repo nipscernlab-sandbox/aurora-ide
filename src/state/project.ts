@@ -4,11 +4,11 @@
 // O retrato é relido do disco sempre que algo muda: depois de cada
 // operação, de cada mudança no .spf e quando o vigia de arquivos avisa.
 
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { create } from 'zustand';
 
 import { t } from '../i18n';
 import { api } from '../ipc/api';
+import { appWindow } from '../ipc/desktop';
 import type { IpcError, ProjectSnapshot } from '../ipc/types';
 import { baseName } from '../util/paths';
 import { useApp } from './app';
@@ -55,7 +55,7 @@ export function windowTitle(name: string | null): string {
 
 async function setTitle(name: string | null): Promise<void> {
   try {
-    await getCurrentWindow().setTitle(windowTitle(name));
+    await appWindow.setTitle(windowTitle(name));
   } catch {
     // Fora do Tauri (vite no navegador) não há janela.
   }

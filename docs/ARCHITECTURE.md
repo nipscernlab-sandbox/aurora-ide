@@ -66,6 +66,7 @@ studio/
     actions.ts               todas as ações: menus, barra, paleta e atalhos leem daqui
     ipc/
       api.ts                 uma função por comando Tauri ou método do protocolo (aurora())
+      desktop.ts             a janela, os diálogos de arquivo e os links do sistema
       types.ts               os tipos do Studio (espelho dos structs Rust)
       aurora-types.ts          os tipos do protocolo, GERADOS dos JSON Schemas da AURORA
     state/                   stores: app, project, editor, jobs, layout, titleBar, dialogs, toasts, hierarchy, reports, schematic, assistant, experimental, learn, settingsPage, tour, updates, waves;
@@ -96,6 +97,7 @@ studio/
     capabilities/            permissões da janela (Tauri)
     tauri.conf.json          janela, CSP, empacotamento
   scripts/gen-aurora-types.mjs gera src/ipc/aurora-types.ts
+  scripts/check-tauri-layer.mjs confere que só src/ipc importa o Tauri
   docs/                      esta documentação
 ```
 
@@ -682,6 +684,10 @@ resultado com `status: cancelled`, que chega pelo mesmo caminho.
   `FlowOutcome`, `Phase`, `WaveOpened`, `LayoutConversion`), mas
   `types.ts` ainda os copia à mão. Mudou um, mude o outro e o
   [IPC.md](IPC.md).
+- **O Tauri só em `src/ipc`:** `api.ts` tem os comandos, e `desktop.ts`, a
+  janela, os diálogos e os links, com funções que não mostram os tipos do
+  Tauri. O resto da interface não o importa, e `npm run check:tauri` confere,
+  no CI, sem exceções. Os testes da interface imitam só essa camada.
 - **Nomes de argumento:** o Tauri converte os argumentos de primeiro nível
   de `camelCase` (JavaScript) para `snake_case` (Rust); os campos de structs
   passados inteiros (`request`, `settings`) vão como estão, em `snake_case`.

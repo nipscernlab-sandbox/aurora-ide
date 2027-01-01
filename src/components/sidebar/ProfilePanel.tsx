@@ -5,11 +5,11 @@
 // login e a identidade dos commits, com o botão que usa o nome e o e-mail
 // do GitHub. O estado fica em state/github.ts.
 
-import { openUrl } from '@tauri-apps/plugin-opener';
 import { Copy, ExternalLink, LogIn, LogOut, RefreshCw, TriangleAlert, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { errorText, t, useT } from '../../i18n';
+import { openUrl } from '../../ipc/desktop';
 import type { Account } from '../../ipc/aurora-types';
 import { confirm } from '../../state/dialogs';
 import { setIdentity, useGit } from '../../state/git';

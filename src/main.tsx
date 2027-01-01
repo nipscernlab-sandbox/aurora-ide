@@ -7,10 +7,10 @@ import './styles/tokens.css';
 import './styles/app.css';
 import '@aurora/rtl-viewer/rtl-viewer.css';
 
-import { invoke } from '@tauri-apps/api/core';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App';
+import { api } from './ipc/api';
 
 // Erros da interface vão para o log do backend (o terminal de onde o Studio
 // foi aberto), além do console da WebView. Três avisos que não são erro
@@ -19,7 +19,7 @@ import { App } from './App';
 // propósito quando o editor perde o foco e a leitura da área de transferência
 // que o WebKit nega.
 function forward(level: 'error' | 'warn', message: string) {
-  void invoke('log_frontend', { level, message }).catch(() => undefined);
+  void api.app.log(level, message).catch(() => undefined);
 }
 function describe(value: unknown): string {
   if (value instanceof Error) return `${value.name}: ${value.message}${value.stack ? `\n${value.stack}` : ''}`;
@@ -70,9 +70,8 @@ createRoot(document.getElementById('root')!).render(<App />);
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     const frameMs = Math.round(performance.now());
-    void invoke('log_frontend', {
-      level: 'info',
-      message: `Startup: modules loaded in ${modulesMs} ms, first frame at ${frameMs} ms`,
-    }).catch(() => undefined);
+    void api.app
+      .log('info', `Startup: modules loaded in ${modulesMs} ms, first frame at ${frameMs} ms`)
+      .catch(() => undefined);
   }),
 );

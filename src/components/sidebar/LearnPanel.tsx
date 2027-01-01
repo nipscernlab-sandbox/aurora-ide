@@ -5,12 +5,12 @@
 // oferece instalá-lo ou escolher a pasta, e confere de novo quando a
 // preferência ou o bundle mudam.
 
-import { open as openDialogNative } from '@tauri-apps/plugin-dialog';
 import { CircleCheck, Circle, FolderOpen, GraduationCap, ListChecks, Package, RefreshCw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { errorText, useT } from '../../i18n';
 import { api } from '../../ipc/api';
+import { pick } from '../../ipc/desktop';
 import type { IpcError, LearnTracks } from '../../ipc/types';
 import { useApp } from '../../state/app';
 import { openDialog } from '../../state/dialogs';
@@ -31,8 +31,8 @@ type Tracks =
   | { status: 'error'; error: IpcError };
 
 async function createWorkspace() {
-  const parent = await openDialogNative({ directory: true, multiple: false });
-  if (typeof parent !== 'string') return;
+  const parent = await pick.folder();
+  if (parent === null) return;
   const target = joinPath(parent, FOLDER);
   const learn = useLearn.getState();
   if (!(await learn.create(target)) && useLearn.getState().error?.code === 'learn_workspace_exists') {
@@ -45,8 +45,8 @@ async function createWorkspace() {
 }
 
 async function openWorkspace() {
-  const folder = await openDialogNative({ directory: true, multiple: false });
-  if (typeof folder !== 'string') return;
+  const folder = await pick.folder();
+  if (folder === null) return;
   if (await useLearn.getState().openRoot(folder)) {
     const snapshot = useLearn.getState().snapshot;
     if (snapshot) await useLearn.getState().select(snapshot.current);
@@ -55,8 +55,8 @@ async function openWorkspace() {
 
 /** A preferência `learn_dir`: a pasta das trilhas no lugar do componente. */
 async function chooseTracks() {
-  const folder = await openDialogNative({ directory: true, multiple: false });
-  if (typeof folder !== 'string') return;
+  const folder = await pick.folder();
+  if (folder === null) return;
   await useApp.getState().updateSettings((s) => ({ ...s, learn_dir: folder }));
 }
 

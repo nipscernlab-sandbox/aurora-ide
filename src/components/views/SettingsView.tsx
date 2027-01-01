@@ -6,7 +6,6 @@
 // recursos experimentais da AURORA, que o Core guarda fora do settings.json e
 // que valem também para a CLI (state/experimental.ts).
 
-import { open } from '@tauri-apps/plugin-dialog';
 import {
   Activity,
   FileCode,
@@ -22,6 +21,7 @@ import { useEffect, useState, type CSSProperties, type KeyboardEvent, type React
 
 import { restartShell } from '../../console/shell';
 import { useT, type Key } from '../../i18n';
+import { pick } from '../../ipc/desktop';
 import type { Settings } from '../../ipc/types';
 import { prefersDark, useApp } from '../../state/app';
 import { useAssistant } from '../../state/assistant';
@@ -363,12 +363,12 @@ function ToolchainPage({ settings }: { settings: Settings }) {
   const fpga = useFeature('fpga');
 
   const browse = async (key: 'toolchain_dir' | 'compiler_dir' | 'quartus_dir' | 'learn_dir') => {
-    const chosen = await open({ directory: true, multiple: false });
-    if (typeof chosen === 'string') set(key, chosen);
+    const chosen = await pick.folder();
+    if (chosen !== null) set(key, chosen);
   };
   const browseAurora = async () => {
-    const chosen = await open({ directory: false, multiple: false });
-    if (typeof chosen === 'string') set('aurora_path', chosen);
+    const chosen = await pick.file();
+    if (chosen !== null) set('aurora_path', chosen);
   };
 
   return (
@@ -447,8 +447,8 @@ function AssistantPage({ settings }: { settings: Settings }) {
   const set = setter(useApp((s) => s.updateSettings));
   const info = useAssistant((s) => s.info);
   const browse = async (key: 'assistant_claude' | 'assistant_aurora') => {
-    const picked = await open({ multiple: false });
-    if (typeof picked === 'string') {
+    const picked = await pick.file();
+    if (picked !== null) {
       set(key, picked);
       void useAssistant.getState().refreshInfo();
     }

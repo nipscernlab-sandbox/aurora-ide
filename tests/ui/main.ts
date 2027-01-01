@@ -8,7 +8,10 @@ import type { Reply } from './engine';
 declare global {
   interface Window {
     simulatedEngine(command: string, args: Record<string, unknown>): Promise<Reply>;
-    __TAURI_INTERNALS__: { runCallback(id: number, data: unknown): void };
+    __TAURI_INTERNALS__: {
+      runCallback(id: number, data: unknown): void;
+      invoke(command: string, args?: unknown): Promise<unknown>;
+    };
   }
 }
 

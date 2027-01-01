@@ -8,7 +8,6 @@
 //   a linha do Vim, que no resto do tempo mora na barra de status.
 // - watchZen: tela cheia e o aviso de como sair.
 
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -17,6 +16,7 @@ import { attachShell, detachShell, fitShell } from '../../console/shell';
 import { activeEditor } from '../../editor/host';
 import { setVimStatusNode } from '../../editor/vim';
 import { formatDuration, t, useT, type Key } from '../../i18n';
+import { appWindow } from '../../ipc/desktop';
 import { useApp } from '../../state/app';
 import { lastFlowKey, phaseKey, useJobs } from '../../state/jobs';
 import { useLayout } from '../../state/layout';
@@ -142,20 +142,19 @@ function hint(): void {
  */
 export function watchZen(): () => void {
   let fullscreenBefore: boolean | null = null;
-  const window_ = getCurrentWindow();
   return useLayout.subscribe((state, previous) => {
     if (state.zen === previous.zen) return;
     if (state.zen) {
       hint();
       if (!useApp.getState().settings?.zen?.fullscreen) return;
       void (async () => {
-        fullscreenBefore = await window_.isFullscreen();
-        if (!fullscreenBefore) await window_.setFullscreen(true);
+        fullscreenBefore = await appWindow.isFullscreen();
+        if (!fullscreenBefore) await appWindow.setFullscreen(true);
       })().catch(showError);
     } else {
       const restore = fullscreenBefore === false;
       fullscreenBefore = null;
-      if (restore) void window_.setFullscreen(false).catch(showError);
+      if (restore) void appWindow.setFullscreen(false).catch(showError);
     }
   });
 }

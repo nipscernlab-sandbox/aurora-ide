@@ -1,5 +1,6 @@
 // As chamadas ao backend, com os tipos de entrada e saída. O resto da
-// interface só fala com o backend por aqui. Cada função chama um comando
+// interface só fala com o backend por aqui, e com a janela e o sistema por
+// desktop.ts (scripts/check-tauri-layer.mjs confere). Cada função chama um comando
 // Tauri do Studio ou, por `aurora()`, um método do protocolo da AURORA, que o
 // backend repassa ao servidor (`aurora serve`). Referência: docs/IPC.md.
 
@@ -151,6 +152,10 @@ export const api = {
     exit: (restart: boolean) => call<void>('app_exit', { restart }),
     /** Fecha o splash, depois de a janela principal aparecer. */
     closeSplash: () => call<void>('splash_close'),
+    /** Uma linha no log do backend (o terminal de onde a IDE foi aberta). */
+    log: (level: 'error' | 'warn' | 'info', message: string) => call<void>('log_frontend', { level, message }),
+    /** O roteiro de fumaça da build de desenvolvimento (dev/smoke.ts), se houver. */
+    smokeScript: () => call<string | null>('dev_smoke_script'),
   },
 
   /** A onda numa aba (`wave_tab.rs`). */

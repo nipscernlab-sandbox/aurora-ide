@@ -8,11 +8,6 @@
 // resto (Ctrl+P, Ctrl+B, Ctrl+J, Ctrl+`, Ctrl+,). A tabela completa está em
 // docs/USER_GUIDE.md.
 
-import { isTauri } from '@tauri-apps/api/core';
-import { open as openDialogNative } from '@tauri-apps/plugin-dialog';
-import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
-import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
@@ -50,6 +45,7 @@ import { activeEditor } from './editor/host';
 import { vimActive } from './editor/vim';
 import { t, type Key } from './i18n';
 import { api } from './ipc/api';
+import { appWindow, isDesktop, openUrl, pick, revealInFolder } from './ipc/desktop';
 import type { Feature, Simulator } from './ipc/aurora-types';
 import { useApp } from './state/app';
 import { confirm, openDialog, prompt } from './state/dialogs';
@@ -317,25 +313,23 @@ async function fullFlow() {
 export async function projectsFolder() {
   const saved = localStorage.getItem('aurora-ide:projectsParent');
   if (saved) return saved;
-  return isTauri() ? api.project.defaultParent() : 'Projetos';
+  return isDesktop() ? api.project.defaultParent() : 'Projetos';
 }
 
 export async function openProjectDialog() {
-  if (!isTauri()) return;
+  if (!isDesktop()) return;
   const defaultPath = await projectsFolder();
-  const chosen = await openDialogNative({
-    multiple: false,
-    directory: false,
+  const chosen = await pick.file({
     defaultPath,
     filters: [{ name: 'AURORA (.spf)', extensions: ['spf'] }],
   });
-  if (typeof chosen === 'string') await useProject.getState().open(chosen);
+  if (chosen !== null) await useProject.getState().open(chosen);
 }
 
 async function openAnyFile() {
-  if (!isTauri()) return;
-  const chosen = await openDialogNative({ multiple: false, directory: false, defaultPath: await projectsFolder() });
-  if (typeof chosen === 'string') await useEditor.getState().openFile(chosen);
+  if (!isDesktop()) return;
+  const chosen = await pick.file({ defaultPath: await projectsFolder() });
+  if (chosen !== null) await useEditor.getState().openFile(chosen);
 }
 
 /** Cria um arquivo vazio em `dir` (a raiz do projeto, sem `dir`). */
@@ -364,12 +358,10 @@ export async function newFolderIn(dir?: string) {
  * registra (`aurora add`). */
 export async function addVerilogFiles(paths?: string[]) {
   const snapshot = useProject.getState().snapshot;
-  if (!snapshot || (!paths && !isTauri())) return;
+  if (!snapshot || (!paths && !isDesktop())) return;
   let files = paths;
   if (!files) {
-    const chosen = await openDialogNative({
-      multiple: true,
-      directory: false,
+    const chosen = await pick.files({
       defaultPath: await projectsFolder(),
       filters: [
         { name: 'Verilog, VHDL, cocotb', extensions: [...VERILOG_EXTENSIONS, ...VHDL_EXTENSIONS, 'py'] },
@@ -378,7 +370,7 @@ export async function addVerilogFiles(paths?: string[]) {
         { name: 'cocotb (Python)', extensions: ['py'] },
       ],
     });
-    files = Array.isArray(chosen) ? chosen : typeof chosen === 'string' ? [chosen] : [];
+    files = chosen ?? [];
   }
   // Um arquivo: o aviso diz onde ele entrou. Vários (o + de "Fora do
   // projeto", uma seleção no diálogo): um aviso só, com as contas.
@@ -452,9 +444,7 @@ export async function removeProcessor(name: string) {
 
 function applyZoom(zoom: number) {
   useLayout.getState().setZoom(zoom);
-  void getCurrentWebview()
-    .setZoom(useLayout.getState().zoom)
-    .catch(() => undefined);
+  void appWindow.setZoom(useLayout.getState().zoom).catch(() => undefined);
 }
 
 function editorCommand(id: string) {
@@ -491,7 +481,7 @@ export const ACTIONS: Action[] = [
     label: 'action.revealProject',
     category: 'file',
     enabled: hasProject,
-    run: () => revealItemInDir(useProject.getState().snapshot!.spf).catch(showError),
+    run: () => revealInFolder(useProject.getState().snapshot!.spf).catch(showError),
   },
   { id: 'newFile', label: 'action.newFile', category: 'file', keys: 'Ctrl+N', icon: FilePlus, enabled: hasProject, run: () => newFileIn() },
   { id: 'newFolder', label: 'action.newFolder', category: 'file', enabled: hasProject, run: () => newFolderIn() },
@@ -511,7 +501,7 @@ export const ACTIONS: Action[] = [
   },
   { id: 'reopenTab', label: 'action.reopenTab', category: 'file', keys: 'Ctrl+Shift+T', run: () => useEditor.getState().reopenClosed() },
   { id: 'settings', label: 'action.settings', category: 'file', keys: 'Ctrl+,', icon: Settings, run: () => useEditor.getState().openView('settings') },
-  { id: 'quit', label: 'action.quit', category: 'file', keys: 'Ctrl+Q', run: () => getCurrentWindow().close() },
+  { id: 'quit', label: 'action.quit', category: 'file', keys: 'Ctrl+Q', run: () => appWindow.close() },
 
   // Editar
   { id: 'undo', label: 'action.undo', category: 'edit', keys: 'Ctrl+Z', enabled: hasEditor, run: () => editorCommand('undo') },

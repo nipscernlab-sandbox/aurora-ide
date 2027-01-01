@@ -8,9 +8,8 @@
 // do Tauri ignora o que é clicável, como os menus e os botões), e dois
 // cliques nela maximizam e restauram.
 
-import { getCurrentWindow } from '@tauri-apps/api/window';
-
 import { useT } from '../../i18n';
+import { appWindow } from '../../ipc/desktop';
 import { useProject, windowTitle } from '../../state/project';
 import { useTitleBar } from '../../state/titleBar';
 import { showError } from '../../state/toasts';
@@ -61,7 +60,7 @@ function WindowControls() {
         tabIndex={-1}
         aria-label={t('window.minimize')}
         title={t('window.minimize')}
-        onClick={windowAction(() => getCurrentWindow().minimize())}
+        onClick={windowAction(appWindow.minimize)}
       >
         <svg viewBox="0 0 10 10" aria-hidden="true" shapeRendering="crispEdges">
           <path d="M0 5.5h10" />
@@ -73,7 +72,7 @@ function WindowControls() {
         tabIndex={-1}
         aria-label={middle}
         title={middle}
-        onClick={windowAction(() => getCurrentWindow().toggleMaximize())}
+        onClick={windowAction(appWindow.toggleMaximize)}
       >
         {maximized ? (
           <svg viewBox="0 0 10 10" aria-hidden="true" shapeRendering="crispEdges">
@@ -92,7 +91,7 @@ function WindowControls() {
         tabIndex={-1}
         aria-label={t('common.close')}
         title={t('common.close')}
-        onClick={windowAction(() => getCurrentWindow().close())}
+        onClick={windowAction(appWindow.close)}
       >
         <svg viewBox="0 0 10 10" aria-hidden="true">
           <path d="M0.5 0.5l9 9M9.5 0.5l-9 9" />

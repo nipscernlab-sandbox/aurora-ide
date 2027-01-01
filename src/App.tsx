@@ -4,8 +4,6 @@
 // também ficam as ligações globais: atalhos, vigia de arquivos, arrastar e
 // soltar, fechar com arquivos não salvos.
 
-import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, type CSSProperties } from 'react';
 
 import { chordActions, handleShortcut, runAction } from './actions';
@@ -25,6 +23,7 @@ import { setShellTheme } from './console/shell';
 import { bindEditorChord } from './editor/monaco';
 import { t, useLang } from './i18n';
 import { api } from './ipc/api';
+import { appWindow } from './ipc/desktop';
 import { useApp } from './state/app';
 import { confirm } from './state/dialogs';
 import { useEditor } from './state/editor';
@@ -72,7 +71,7 @@ function reveal() {
   // sem janela nenhuma.
   window.setTimeout(
     () =>
-      void getCurrentWindow()
+      void appWindow
         .show()
         .catch(() => undefined)
         .then(() => api.app.closeSplash())
@@ -107,7 +106,7 @@ async function start(): Promise<() => void> {
   // pasta dele movida ou renomeada no Explorer não dá aviso à vigia, que
   // acompanha a pasta para onde ela for.
   cleanups.push(
-    await getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+    await appWindow.onFocusChanged((focused) => {
       if (!focused) return;
       void useExperimental.getState().load();
       void useProject.getState().refresh();
@@ -135,9 +134,7 @@ async function start(): Promise<() => void> {
   cleanups.push(watchZen());
   cleanups.push(watchWideTabs());
 
-  await getCurrentWebview()
-    .setZoom(useLayout.getState().zoom)
-    .catch(() => undefined);
+  await appWindow.setZoom(useLayout.getState().zoom).catch(() => undefined);
   // Tema e zoom aplicados. A janela espera a AURORA ser achado e o último
   // projeto reabrir, para o primeiro quadro já ser o de trabalho, mas no
   // máximo REVEAL_WAIT_MS: um projeto grande não segura a abertura (o
@@ -175,25 +172,23 @@ async function start(): Promise<() => void> {
   // pasta debaixo do ponteiro recebe uma cópia, e Módulos ou Testbenches
   // registram o Verilog (components/sidebar/dnd.ts); no resto da janela, os
   // arquivos abrem no editor.
-  const unlistenDrop = await getCurrentWebview().onDragDropEvent((event) => {
-    const payload = event.payload;
-    if (payload.type === 'over') {
-      externalOver(payload.position);
+  const unlistenDrop = await appWindow.onFileDrag((drag) => {
+    if (drag.type === 'over') {
+      externalOver(drag.position);
       return;
     }
-    if (payload.type === 'leave') {
+    if (drag.type === 'leave') {
       externalLeave();
       return;
     }
-    if (payload.type !== 'drop') return;
-    const paths = payload.paths;
+    const { paths, position } = drag;
     const spf = paths.find((p) => extension(p) === 'spf');
     if (spf) {
       externalLeave();
       void useProject.getState().open(spf);
       return;
     }
-    void externalDrop(paths, payload.position).then((handled) => {
+    void externalDrop(paths, position).then((handled) => {
       if (!handled) for (const p of paths) void useEditor.getState().openFile(p);
     });
   });
@@ -202,23 +197,20 @@ async function start(): Promise<() => void> {
   // Fechar a janela com arquivos não salvos pergunta antes. Durante uma
   // atualização ou instalação da AURORA, não fecha: o `aurora` que troca os
   // arquivos morreria junto, com a instalação pela metade.
-  const window_ = getCurrentWindow();
-  const unlistenClose = await window_.onCloseRequested(async (event) => {
+  const unlistenClose = await appWindow.onCloseRequested(async () => {
     const running = useJobs.getState().running;
     if (running?.flow === 'update' || running?.flow === 'install') {
-      event.preventDefault();
       await confirm({
         title: t('dialog.busyClose.title'),
         message: t(running.flow === 'update' ? 'dialog.busyClose.update' : 'dialog.busyClose.install'),
         buttons: [{ label: t('common.ok'), value: 'ok', primary: true }],
       });
-      return;
+      return false;
     }
     const snapshot = useProject.getState().snapshot;
     if (snapshot) useEditor.getState().persistSession(snapshot.spf);
     const dirty = useEditor.getState().tabs.filter((tab) => tab.dirty);
-    if (dirty.length === 0) return;
-    event.preventDefault();
+    if (dirty.length === 0) return true;
     const answer = await confirm({
       title: t('dialog.unsaved.title'),
       message: t('dialog.unsavedMany.message', { count: dirty.length }),
@@ -228,8 +220,8 @@ async function start(): Promise<() => void> {
         { label: t('common.cancel'), value: 'cancel' },
       ],
     });
-    if (answer === 'save' && !(await useEditor.getState().saveAll())) return;
-    if (answer === 'save' || answer === 'discard') await window_.destroy();
+    if (answer === 'save') return useEditor.getState().saveAll();
+    return answer === 'discard';
   });
   cleanups.push(unlistenClose);
 

@@ -87,9 +87,10 @@ campos de texto, em `src/main.tsx`).
 
 | Comando | O que confere |
 |---|---|
+| `npm run check:tauri` | que só `src/ipc` importa o Tauri |
 | `npm run typecheck` | os tipos da interface e dos testes |
 | `npm run build` | os tipos e o empacotamento da interface (Vite) |
-| `npm run test:ui` | a interface num navegador, com o motor simulado: abrir, editar e salvar, ver um erro de compilação |
+| `npm run test:ui` | a interface num navegador, com o motor simulado: abrir, editar e salvar, ver um erro de compilação, os botões da janela, fechar com um arquivo não salvo, soltar um arquivo, o diálogo de abrir e um link da ajuda |
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
 | `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |

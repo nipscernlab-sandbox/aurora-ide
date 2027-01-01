@@ -17,7 +17,6 @@
 // controle de versão ligado (state/git.ts), cada arquivo mudado tem a letra
 // da mudança e o nome na cor dela, e cada pasta com mudança, um ponto.
 
-import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import {
   Activity,
   Boxes,
@@ -55,6 +54,7 @@ import {
 } from '../../actions';
 import { errorText, t, useLang, useT, type Key } from '../../i18n';
 import { api } from '../../ipc/api';
+import { revealInFolder } from '../../ipc/desktop';
 import type { DirEntry, Elaboration, ModuleInstance, ProcessorStatus, ProjectFile } from '../../ipc/types';
 import { confirm, openDialog, prompt } from '../../state/dialogs';
 import { useEditor } from '../../state/editor';
@@ -248,7 +248,7 @@ function commonFileItems(path: string, root: string): MenuItem[] {
   return [
     { label: t('common.copyPath'), run: () => void navigator.clipboard.writeText(path) },
     { label: t('common.copyRelativePath'), run: () => void navigator.clipboard.writeText(relativeTo(path, root)) },
-    { label: t('common.reveal'), run: () => void revealItemInDir(path).catch(showError) },
+    { label: t('common.reveal'), run: () => void revealInFolder(path).catch(showError) },
   ];
 }
 
@@ -527,7 +527,7 @@ function ProcessorNode({ processor }: { processor: ProcessorStatus }) {
       { label: t('explorer.configure'), run: () => useEditor.getState().openView('processor', { name }) },
       { label: t('explorer.newInput'), run: () => openDialog({ kind: 'newInput', processor: name }) },
       { separator: true },
-      { label: t('common.reveal'), run: () => void revealItemInDir(processor.dir).catch(showError) },
+      { label: t('common.reveal'), run: () => void revealInFolder(processor.dir).catch(showError) },
       { separator: true },
       // Não no meio de uma operação, que pode estar usando o processador.
       { label: t('action.removeProcessor'), danger: true, disabled: !!useJobs.getState().running, run: () => void removeProcessor(name) },
