@@ -1,17 +1,1 @@
-[
-  "viewLearn",
-  "viewGit",
-  "viewProfile",
-  "viewAssistant",
-  "assistantTab",
-  "viewConsoleFpga",
-  "fpgaBuildProgram",
-  "fpgaBuild",
-  "fpgaProgram",
-  "showBoard",
-  "showVirtualBoard",
-  "learnCheck",
-  "learnHint",
-  "learnWave",
-  "learnNext"
-]
+[]

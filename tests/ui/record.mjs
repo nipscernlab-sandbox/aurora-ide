@@ -23,11 +23,21 @@ if (!bundle) throw new Error('Diga onde estão as ferramentas em AURORA_TEST_BUN
 const EXAMPLE = 'com_erro';
 const work = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'aurora-ide-record-')));
 const project = path.join(work, EXAMPLE);
+// A placa precisa de um projeto que compila.
+const BOARD_EXAMPLE = 'contador';
+const boardProject = path.join(work, BOARD_EXAMPLE);
+const FPGA = {
+  board: 'de10-nano',
+  top: 'contador',
+  connect: { clk: 'FPGA_CLK1_50', rst: '!KEY[0]', en: 'SW[0]', 'q[3:0]': 'LED[3:0]' },
+};
 cpSync(path.join(root, 'vendor/aurora/examples', EXAMPLE), project, { recursive: true });
 
 // As pastas da máquina e o nome de cada uma nos testes, da mais específica
 // para a mais geral.
+const config = path.join(work, 'config');
 const places = [
+  [config, '/home/user/.config'],
   [work, '/projects'],
   [path.resolve(bundle), '/opt/aurora/toolchain'],
   [homedir(), '/home/user'],
@@ -48,7 +58,12 @@ function portable(value) {
   return text.replace(/\/(?:projects|opt\/aurora|home\/user)[^\s"']*/g, (found) => found.replaceAll('\\', '/'));
 }
 
-const server = spawn(engine, ['serve', '--toolchain', bundle], { stdio: ['pipe', 'pipe', 'inherit'] });
+const server = spawn(engine, ['serve', '--toolchain', bundle], {
+  stdio: ['pipe', 'pipe', 'inherit'],
+  // O que se liga aqui fica na pasta temporária, e não nas preferências de
+  // quem grava.
+  env: { ...process.env, APPDATA: config, XDG_CONFIG_HOME: config },
+});
 const waiting = new Map();
 let notifications = [];
 createInterface({ input: server.stdout }).on('line', (line) => {
@@ -91,6 +106,16 @@ try {
   const options = { command, wave: 'none', report: false };
   const outcome = await ask('flow.run', { project: spf, request, options, output: true });
   save('flow.run', { notifications, outcome });
+
+  cpSync(path.join(root, 'vendor/aurora/examples', BOARD_EXAMPLE), boardProject, { recursive: true });
+  writeFileSync(path.join(boardProject, 'fpga.json'), JSON.stringify(FPGA));
+  await ask('experimental.set', { feature: 'fpga', enabled: true });
+  const board = { project: path.join(boardProject, `${BOARD_EXAMPLE}.spf`) };
+  // Só a placa do projeto, que é a que os testes mostram.
+  save('fpga.boards', (await ask('fpga.boards')).filter((b) => b.id === FPGA.board));
+  for (const method of ['fpga.config', 'fpga.modules', 'fpga.top', 'fpga.check', 'fpga.status', 'vboard.layout']) {
+    save(method, await ask(method, board));
+  }
   await ask('shutdown');
 } finally {
   server.stdin.end();

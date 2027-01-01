@@ -107,6 +107,10 @@ Tauri, o backend nem o motor. Quem responde é o motor simulado
   usada. Se o submódulo mudar uma delas, o teste falha e diz qual: compile o
   motor, rode `npm run record:engine` com `AURORA_TEST_BUNDLE` e confira o
   diff;
+- as que dependem da máquina ou de uma conta (o cabo da placa, o Quartus, o git
+  e o GitHub) estão escritas à mão em `engine.ts`, conferidas contra os mesmos
+  schemas. Nenhum teste grava numa placa, entra numa conta ou chama o
+  assistente de verdade;
 - as respostas da IDE (preferências, arquivos, janela) são tipadas pelos tipos
   da interface. Elas não têm schema: uma mudança no backend precisa ser feita
   em `src/ipc/types.ts` para o `typecheck` a ver;
@@ -151,6 +155,9 @@ $env:AURORA_IDE_CLI = "$PWD\vendor\aurora\target\debug\aurora.exe"
 $env:AURORA_TEST_BUNDLE = "$env:LOCALAPPDATA\Programs\AURORA\toolchain"
 npm run test:app
 ```
+
+O bundle precisa dos componentes que o trabalho `janela` do `ci.yml` instala,
+com as trilhas do `aurora-learn`.
 
 Um diálogo de arquivo é do sistema, e o Playwright não o alcança. Com
 `ide.answerDialog(...)` (`tests/app/ide.ts`), o teste responde no lugar dele: na
@@ -252,9 +259,9 @@ precisa esperar esse tempo.
 
 Sem o passo 4, `tests/ui/actions.spec.ts` reprova. Em `tests/ui`, a tag só vale
 se o teste rodou mesmo a ação; em `tests/app`, que usa a IDE compilada, isso
-não é conferido, e quem revisa olha. As ações que já existiam sem teste estão em
-`tests/actions-without-test.json`. Quem testa uma delas a tira da lista, e a lista
-não recebe outras (`npm run check:actions`).
+não é conferido, e quem revisa olha. A lista das ações sem teste,
+`tests/actions-without-test.json`, está vazia, e não recebe outras
+(`npm run check:actions`).
 
 ### Uma operação da AURORA na interface
 
