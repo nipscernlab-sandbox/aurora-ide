@@ -9,9 +9,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { ExperimentalReport, Feature, FlowOutcome as EngineOutcome, UpdateReport } from '../../src/ipc/aurora-types';
+import type { ExperimentalReport, Feature, FlowOutcome as EngineOutcome, GitStatus, UpdateReport } from '../../src/ipc/aurora-types';
 import type {
+  AgentEvent,
   AppInfo,
+  AssistantInfo,
   DirEntry,
   FileStat,
   FlowOutcome,
@@ -127,6 +129,58 @@ const WINDOW: Record<string, unknown> = {
   dev_smoke_script: null,
 };
 
+/** Um repositório com um arquivo mudado. */
+const GIT: GitStatus = {
+  version: '2.50.0',
+  repository: {
+    top: PROJECT,
+    git_dir: `${PROJECT}/.git`,
+    prefix: '',
+    branch: { name: 'main', commit: 'a1b2c3d', upstream: null, ahead: 0, behind: 0, remote: null },
+    files: [{ path: 'conta/conta.cmm', original: null, change: 'modified', staged: false, unstaged: true, in_project: true }],
+    truncated: false,
+    identity: { name: 'Ana', email: 'ana@example.com' },
+    remotes: [],
+    operation: null,
+  },
+};
+
+const ASSISTANT: AssistantInfo = { claude: '/usr/bin/claude', version: '2.0.0', aurora: '/opt/aurora/bin/aurora', project: null };
+
+/** A resposta do assistente a qualquer mensagem. */
+export const ASSISTANT_ANSWER = 'The counter has 4 bits.';
+const CONVERSATION: AgentEvent[] = [
+  { type: 'ready', session_id: 's1', model: 'simulated', tools: [], aurora_connected: true },
+  { type: 'text', text: ASSISTANT_ANSWER },
+  {
+    type: 'done',
+    is_error: false,
+    text: ASSISTANT_ANSWER,
+    cost_usd: null,
+    duration_ms: 1,
+    turns: 1,
+    session_id: 's1',
+    input_tokens: null,
+    output_tokens: null,
+  },
+];
+
+/** Os métodos do motor com resposta gravada (record.mjs). */
+const RECORDED = new Set([
+  'project.status',
+  'experimental.list',
+  'fpga.boards',
+  'fpga.config',
+  'fpga.modules',
+  'fpga.top',
+  'fpga.check',
+  'fpga.status',
+  'vboard.layout',
+]);
+
+/** Os que dependem da máquina: o cabo ligado, o git e a conta. */
+const MACHINE: Record<string, unknown> = { 'fpga.cables': [], 'git.status': GIT, 'github.account': null };
+
 export class Engine {
   /** Os arquivos do projeto, pelo caminho. */
   readonly files = new Map<string, { content: string; modified: number }>();
@@ -143,6 +197,12 @@ export class Engine {
   updateChecks = 0;
   /** Os componentes que a interface mandou instalar. */
   readonly installed: string[] = [];
+  /** Os fluxos da placa pedidos, na ordem. */
+  readonly boardFlows: string[] = [];
+  /** O fluxo da placa que falha; `null`, nenhum. */
+  failingFlow: string | null = null;
+  /** As mensagens mandadas ao assistente. */
+  readonly asks: string[] = [];
   /** O que a pessoa escolhe no próximo diálogo de arquivo; `null` cancela. */
   chosen: string | null = null;
 
@@ -181,13 +241,37 @@ export class Engine {
 
   /** Um método do protocolo, com a resposta gravada. */
   private method(name: string): Reply {
-    if (name !== 'project.status' && name !== 'experimental.list') return this.unknown(name);
-    const value = answer<unknown>(name);
+    if (!RECORDED.has(name) && !(name in MACHINE)) return this.unknown(name);
+    const value = name in MACHINE ? MACHINE[name] : answer<unknown>(name);
     if (name === 'experimental.list') {
       for (const c of (value as ExperimentalReport).components) c.enabled = this.features.has(c.feature);
     }
     this.problems.push(...checkResult(name, value));
     return { value };
+  }
+
+  /** Compilar para a placa ou gravar nela: sem o Quartus, só o resultado,
+   * nos campos do de verdade. */
+  private boardFlow(flow: string): Reply {
+    this.boardFlows.push(flow);
+    const succeeded = flow !== this.failingFlow;
+    const outcome: EngineOutcome = {
+      ...answer<{ outcome: EngineOutcome }>('flow.run').outcome,
+      flow,
+      command: `aurora-ide ${flow}`,
+      status: succeeded ? 'succeeded' : 'failed',
+      succeeded,
+      builds: [],
+    };
+    this.problems.push(...checkResult('flow.run', outcome));
+    const finished = { ...outcome, wave_tab: null } as unknown as FlowOutcome;
+    return {
+      value: 1,
+      messages: [
+        { type: 'started', job: 1, command: outcome.command },
+        { type: 'finished', outcome: finished },
+      ] satisfies JobMessage[],
+    };
   }
 
   private missing(file: string): Reply {
@@ -309,8 +393,16 @@ export class Engine {
       return { value: 2, messages: [{ type: 'finished', outcome }] };
     },
 
+    assistant_info: () => ({ value: ASSISTANT }),
+    assistant_start: () => ({ value: 3, messages: CONVERSATION }),
+    assistant_send: ({ text }) => {
+      this.asks.push(text);
+      return { value: null };
+    },
+
     /** A compilação gravada, que falha no `conta.cmm` e no `filtro.cpp`. */
     flow_start: ({ request }) => {
+      if (request.flow === 'fpga_build' || request.flow === 'fpga_program') return this.boardFlow(request.flow);
       if (request.flow !== 'build') return this.unknown(`o fluxo ${request.flow}`);
       const { notifications, outcome } = answer<{
         notifications: { type: string; id?: number }[];

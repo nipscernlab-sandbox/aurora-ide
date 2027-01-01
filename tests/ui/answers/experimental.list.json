@@ -1,5 +1,5 @@
 {
-  "path": "/home/user/AppData/Roaming/aurora/experimental.json",
+  "path": "/home/user/.config/aurora/experimental.json",
   "components": [
     {
       "feature": "fpga",

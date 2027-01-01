@@ -1,0 +1,83 @@
+{
+  "board": "de10-nano",
+  "board_name": "Terasic DE10-Nano",
+  "top": "contador",
+  "peripherals": [
+    {
+      "id": "SW",
+      "peripheral": {
+        "kind": "switches",
+        "signal": "SW"
+      },
+      "connected": true,
+      "signals": [
+        {
+          "name": "SW",
+          "width": 4,
+          "active_low": false,
+          "connected": true,
+          "ports": [
+            "en",
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "KEY",
+      "peripheral": {
+        "kind": "buttons",
+        "signal": "KEY"
+      },
+      "connected": true,
+      "signals": [
+        {
+          "name": "KEY",
+          "width": 2,
+          "active_low": true,
+          "connected": true,
+          "ports": [
+            "!rst",
+            null
+          ]
+        }
+      ]
+    },
+    {
+      "id": "LED",
+      "peripheral": {
+        "kind": "leds",
+        "signal": "LED",
+        "color": "green"
+      },
+      "connected": true,
+      "signals": [
+        {
+          "name": "LED",
+          "width": 8,
+          "active_low": false,
+          "connected": true,
+          "ports": [
+            "q[0]",
+            "q[1]",
+            "q[2]",
+            "q[3]",
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    }
+  ],
+  "clocks": [
+    {
+      "signal": "FPGA_CLK1_50",
+      "mhz": 50
+    }
+  ],
+  "notes": []
+}

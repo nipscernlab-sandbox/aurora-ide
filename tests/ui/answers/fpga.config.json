@@ -1,0 +1,10 @@
+{
+  "board": "de10-nano",
+  "top": "contador",
+  "connect": {
+    "clk": "FPGA_CLK1_50",
+    "rst": "!KEY[0]",
+    "en": "SW[0]",
+    "q[3:0]": "LED[3:0]"
+  }
+}

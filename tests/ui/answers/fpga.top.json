@@ -1,0 +1,30 @@
+{
+  "name": "contador",
+  "file": "/projects/contador/rtl/contador.v",
+  "ports": [
+    {
+      "name": "clk",
+      "direction": "input",
+      "width": 1,
+      "signed": false
+    },
+    {
+      "name": "rst",
+      "direction": "input",
+      "width": 1,
+      "signed": false
+    },
+    {
+      "name": "en",
+      "direction": "input",
+      "width": 1,
+      "signed": false
+    },
+    {
+      "name": "q",
+      "direction": "output",
+      "width": 4,
+      "signed": false
+    }
+  ]
+}

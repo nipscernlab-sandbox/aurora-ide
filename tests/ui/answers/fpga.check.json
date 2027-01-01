@@ -1,0 +1,232 @@
+{
+  "config": "/projects/contador/fpga.json",
+  "resolved": {
+    "board": {
+      "id": "de10-nano",
+      "name": "Terasic DE10-Nano",
+      "source": "Terasic DE10-Nano User Manual V1.8 (2018, revisions A/B and B2/C) and V2.6 (revision E), tables 3-5 to 3-8, the same in the three revisions. The manual lists only LED[0] to LED[5]; LED[6] (PIN_Y16) and LED[7] (PIN_AA23) come from the Terasic golden top of the DE10-Nano System CD (DE10_Nano_golden_top.qsf), which agrees with the manual on the other 15 pins.",
+      "device": {
+        "family": "Cyclone V",
+        "part": "5CSEBA6U23I7"
+      },
+      "jtag": {
+        "cable": "usb-blasterII",
+        "position": 2,
+        "openfpgaloader": "de10nano"
+      },
+      "signals": [
+        {
+          "name": "FPGA_CLK1_50",
+          "direction": "input",
+          "pins": [
+            "PIN_V11"
+          ],
+          "io_standard": "3.3-V LVTTL",
+          "active_low": false,
+          "clock_mhz": 50,
+          "description": "50 MHz clock input"
+        },
+        {
+          "name": "FPGA_CLK2_50",
+          "direction": "input",
+          "pins": [
+            "PIN_Y13"
+          ],
+          "io_standard": "3.3-V LVTTL",
+          "active_low": false,
+          "clock_mhz": 50,
+          "description": "50 MHz clock input"
+        },
+        {
+          "name": "FPGA_CLK3_50",
+          "direction": "input",
+          "pins": [
+            "PIN_E11"
+          ],
+          "io_standard": "3.3-V LVTTL",
+          "active_low": false,
+          "clock_mhz": 50,
+          "description": "50 MHz clock input (shared with FPGA_CLK1_50)"
+        },
+        {
+          "name": "KEY",
+          "direction": "input",
+          "pins": [
+            "PIN_AH17",
+            "PIN_AH16"
+          ],
+          "io_standard": "3.3-V LVTTL",
+          "active_low": true,
+          "description": "Push-buttons, debounced: pressed reads 0"
+        },
+        {
+          "name": "SW",
+          "direction": "input",
+          "pins": [
+            "PIN_Y24",
+            "PIN_W24",
+            "PIN_W21",
+            "PIN_W20"
+          ],
+          "io_standard": "3.3-V LVTTL",
+          "active_low": false,
+          "description": "Slide switches, not debounced: up reads 1"
+        },
+        {
+          "name": "LED",
+          "direction": "output",
+          "pins": [
+            "PIN_W15",
+            "PIN_AA24",
+            "PIN_V16",
+            "PIN_V15",
+            "PIN_AF26",
+            "PIN_AE26",
+            "PIN_Y16",
+            "PIN_AA23"
+          ],
+          "io_standard": "3.3-V LVTTL",
+          "active_low": false,
+          "description": "Green LEDs: 1 turns one on"
+        }
+      ],
+      "peripherals": [
+        {
+          "kind": "switches",
+          "signal": "SW"
+        },
+        {
+          "kind": "buttons",
+          "signal": "KEY"
+        },
+        {
+          "kind": "leds",
+          "signal": "LED",
+          "color": "green"
+        }
+      ]
+    },
+    "top": "contador",
+    "ports": [
+      {
+        "name": "clk",
+        "input": true,
+        "width": 1
+      },
+      {
+        "name": "rst",
+        "input": true,
+        "width": 1
+      },
+      {
+        "name": "en",
+        "input": true,
+        "width": 1
+      },
+      {
+        "name": "q",
+        "input": false,
+        "width": 4
+      }
+    ],
+    "inputs": [
+      {
+        "port": "clk",
+        "bits": [
+          {
+            "kind": "pin",
+            "signal": "FPGA_CLK1_50",
+            "bit": 0,
+            "invert": false
+          }
+        ]
+      },
+      {
+        "port": "rst",
+        "bits": [
+          {
+            "kind": "pin",
+            "signal": "KEY",
+            "bit": 0,
+            "invert": true
+          }
+        ]
+      },
+      {
+        "port": "en",
+        "bits": [
+          {
+            "kind": "pin",
+            "signal": "SW",
+            "bit": 0,
+            "invert": false
+          }
+        ]
+      }
+    ],
+    "board_outputs": [
+      {
+        "signal": "LED",
+        "active_low": false,
+        "bits": [
+          {
+            "port": "q",
+            "bit": 0,
+            "invert": false
+          },
+          {
+            "port": "q",
+            "bit": 1,
+            "invert": false
+          },
+          {
+            "port": "q",
+            "bit": 2,
+            "invert": false
+          },
+          {
+            "port": "q",
+            "bit": 3,
+            "invert": false
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "board_inputs": [
+      "FPGA_CLK1_50",
+      "KEY",
+      "SW"
+    ],
+    "clocks": [
+      {
+        "signal": "FPGA_CLK1_50",
+        "port": "clk",
+        "mhz": 50
+      }
+    ],
+    "notes": []
+  },
+  "board_top": "// Generated by AURORA from fpga.json: the board top of Terasic DE10-Nano, which\n// connects the ports of contador to the board signals.\n// AURORA writes it again on every build: do not edit.\n`default_nettype none\n\nmodule aurora_board_top (\n    input  wire FPGA_CLK1_50,\n    input  wire [1:0] KEY,\n    input  wire [3:0] SW,\n    output wire [7:0] LED\n);\n    wire [3:0] aurora_q;\n\n    contador u_top (\n        .clk(FPGA_CLK1_50),\n        .rst(~KEY[0]),\n        .en(SW[0]),\n        .q(aurora_q)\n    );\n\n    assign LED = {4'b0, aurora_q[3:0]};\nendmodule\n\n`default_nettype wire\n",
+  "connections": [
+    {
+      "target": "clk",
+      "source": "FPGA_CLK1_50"
+    },
+    {
+      "target": "rst",
+      "source": "~KEY[0]"
+    },
+    {
+      "target": "en",
+      "source": "SW[0]"
+    },
+    {
+      "target": "LED[7:0]",
+      "source": "{4'b0, q[3:0]}"
+    }
+  ]
+}
