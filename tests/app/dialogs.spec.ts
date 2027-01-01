@@ -9,7 +9,7 @@ import { copyExample, expect, test, type Ide } from './ide';
 const openProject = (ide: Ide, chosen: string | null) =>
   ide.answerDialog('open', chosen, () => ide.command('Open project...'));
 
-test('abre o projeto escolhido no diálogo; cancelar não abre nada', async ({ ide }) => {
+test('abre o projeto escolhido no diálogo; cancelar não abre nada', { tag: ['@openProject'] }, async ({ ide }) => {
   const spf = await copyExample('contador', ide.projects);
   const title = ide.page.locator('.titlebar__title');
 
@@ -22,7 +22,7 @@ test('abre o projeto escolhido no diálogo; cancelar não abre nada', async ({ i
   await expect.poll(() => ide.settings().recent_projects.map((p) => p.name)).toEqual(['contador']);
 });
 
-test('a pasta escolhida no diálogo de projeto novo recebe o projeto', async ({ ide }) => {
+test('a pasta escolhida no diálogo de projeto novo recebe o projeto', { tag: ['@newProject'] }, async ({ ide }) => {
   const parent = path.join(ide.projects, 'aulas de verilog');
   mkdirSync(parent);
   await ide.command('New project...');

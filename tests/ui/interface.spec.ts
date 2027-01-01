@@ -13,7 +13,7 @@ test('a tela inicial abre com os projetos recentes', async ({ page }) => {
   await expect(page.locator('.statusbar')).toBeVisible();
 });
 
-test('edita um arquivo e salva', async ({ page, engine }) => {
+test('edita um arquivo e salva', { tag: ['@quickOpen', '@save'] }, async ({ page, engine }) => {
   await openProject(page);
   await page.keyboard.press('Control+P');
   await page.getByRole('dialog').getByRole('textbox').fill('conta.cmm');
@@ -32,7 +32,33 @@ test('edita um arquivo e salva', async ({ page, engine }) => {
   expect(engine.files.get(SOURCE)?.content).toBe('void main() {}');
 });
 
-test('um erro de compilação aparece em Problems, e o clique leva à linha', async ({ page }) => {
+test('apagar um arquivo pergunta antes, e fecha a aba dele', async ({ page, engine }) => {
+  await openProject(page);
+  await page.getByRole('tab', { name: 'Files' }).click();
+  await page.locator(`[role="treeitem"][data-path="${PROJECT}/conta"]`).click();
+  const row = page.locator(`[role="treeitem"][data-path="${SOURCE}"]`);
+  await row.dblclick();
+  const tab = page.getByRole('tab', { name: 'conta.cmm' });
+  await expect(tab).toBeVisible();
+  const others = [...engine.files.keys()].filter((file) => file !== SOURCE);
+
+  const question = page.getByRole('dialog', { name: 'Move to trash' });
+  await row.press('Delete');
+  await expect(question).toContainText('Move "conta.cmm" to the trash?');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toBeHidden();
+  expect(engine.files.has(SOURCE)).toBe(true);
+  await expect(tab).toBeVisible();
+
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click();
+  await question.getByRole('button', { name: 'Move to trash' }).click();
+  await expect(row).toHaveCount(0);
+  await expect(tab).toHaveCount(0);
+  expect([...engine.files.keys()]).toEqual(others);
+});
+
+test('um erro de compilação aparece em Problems, e o clique leva à linha', { tag: ['@build'] }, async ({ page }) => {
   await openProject(page);
   await page.keyboard.press('F6');
   await expect(page.locator('.statusbar')).toContainText('Last: build failed');

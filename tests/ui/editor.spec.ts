@@ -25,11 +25,11 @@ async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
   await page.mouse.up();
 }
 
-test('com o editor dividido, a árvore abre no grupo em uso', async ({ page }) => {
+test('com o editor dividido, a árvore abre no grupo em uso', { tag: ['@splitEditor'] }, async ({ page }) => {
   await openProject(page);
   await openFile(page, 'conta.cmm');
   await expect(tab(page, 'conta.cmm')).toBeVisible();
-  await page.getByRole('button', { name: /^Split right/ }).click();
+  await page.keyboard.press('Control+\\');
   await expect(page.locator('[data-editor-group]')).toHaveCount(2);
 
   const row = page.locator(`[role="treeitem"][data-path="${PROJECT}/filtro/filtro.cpp"]`);

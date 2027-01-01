@@ -15,7 +15,7 @@ async function waveIsDrawn(ide: Ide): Promise<void> {
   await expect(ide.page.locator('.wave-view__veil')).toBeHidden();
 }
 
-test('módulo e testbench novos, do modelo à onda', async ({ ide }) => {
+test('módulo e testbench novos, do modelo à onda', { tag: ['@newProject', '@simulate'] }, async ({ ide }) => {
   const { page } = ide;
   await ide.command('New project...');
   const newProject = page.getByRole('dialog', { name: 'New project' });
@@ -47,7 +47,7 @@ test('módulo e testbench novos, do modelo à onda', async ({ ide }) => {
 test.describe('com um contador e o testbench dele', () => {
   test.use({ example: 'contador' });
 
-  test('a onda grava só os sinais escolhidos', async ({ ide }) => {
+  test('a onda grava só os sinais escolhidos', { tag: ['@waveSignals'] }, async ({ ide }) => {
     const { page } = ide;
     const root = path.join(ide.projects, 'contador');
     const recorded = () => statSync(path.join(root, 'contador_tb.fst')).size;
@@ -72,7 +72,7 @@ test.describe('com um contador e o testbench dele', () => {
     expect(recorded()).toBeLessThan(all);
   });
 
-  test('parar uma simulação que não acaba encerra o simulador', async ({ ide }) => {
+  test('parar uma simulação que não acaba encerra o simulador', { tag: ['@cancel'] }, async ({ ide }) => {
     const testbench = path.join(ide.projects, 'contador', 'rtl', 'contador_tb.v');
     const original = readFileSync(testbench, 'utf8');
     writeFileSync(testbench, original.replace('$finish;', ''));
@@ -97,7 +97,7 @@ test.describe('com um contador e o testbench dele', () => {
     await ide.succeeded('simulation');
   });
 
-  test('sintetiza, desenha o esquemático e o exporta', async ({ ide }) => {
+  test('sintetiza, desenha o esquemático e o exporta', { tag: ['@synthesize'] }, async ({ ide }) => {
     const { page } = ide;
     await tool(ide, 'Synthesize and draw the schematic').click();
     await ide.succeeded('synthesis');

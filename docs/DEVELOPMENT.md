@@ -88,9 +88,10 @@ campos de texto, em `src/main.tsx`).
 | Comando | O que confere |
 |---|---|
 | `npm run check:tauri` | que só `src/ipc` importa o Tauri |
+| `npm run check:actions -- origin/main` | que a lista das ações sem teste só diminui |
 | `npm run typecheck` | os tipos da interface e dos testes |
 | `npm run build` | os tipos e o empacotamento da interface (Vite) |
-| `npm run test:ui` | a interface num navegador, com o motor simulado: abrir, editar e salvar, ver um erro de compilação, os botões da janela, fechar com um arquivo não salvo, soltar um arquivo, o diálogo de abrir, um link da ajuda, o editor dividido, arrastar abas, o realce do C±, as preferências e os botões das barras em janelas estreitas |
+| `npm run test:ui` | a interface num navegador, com o motor simulado: abrir, editar e salvar, ver um erro de compilação, os botões da janela, fechar com um arquivo não salvo, soltar um arquivo, o diálogo de abrir, um link da ajuda, o editor dividido, arrastar abas, o realce do C±, apagar um arquivo, as preferências e os botões das barras em janelas estreitas |
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
 | `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |
@@ -245,6 +246,15 @@ precisa esperar esse tempo.
 3. Para aparecer num menu, ponha o `id` na lista do menu em
    `src/components/layout/MenuBar.tsx`. A paleta de comandos e a tabela de
    atalhos a pegam sozinhas.
+4. Escreva um teste que roda a ação e confere o que ela faz, em `tests/ui`
+   ou, se ela precisa do motor de verdade, em `tests/app`. Ponha nele a tag
+   com o `id`: `test('...', { tag: '@save' }, async ...)`.
+
+Sem o passo 4, `tests/ui/actions.spec.ts` reprova. Em `tests/ui`, a tag só vale
+se o teste rodou mesmo a ação; em `tests/app`, que usa a IDE compilada, isso
+não é conferido, e quem revisa olha. As ações que já existiam sem teste estão em
+`tests/actions-without-test.json`. Quem testa uma delas a tira da lista, e a lista
+não recebe outras (`npm run check:actions`).
 
 ### Uma operação da AURORA na interface
 

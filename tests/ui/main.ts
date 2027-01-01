@@ -8,6 +8,10 @@ import type { Reply } from './engine';
 declare global {
   interface Window {
     simulatedEngine(command: string, args: Record<string, unknown>): Promise<Reply>;
+    /** Avisa o teste de que a interface rodou uma ação. */
+    actionRan(id: string): Promise<void>;
+    /** Os ids de todas as ações, para actions.spec.ts. */
+    actionIds: string[];
     __TAURI_INTERNALS__: {
       runCallback(id: number, data: unknown): void;
       invoke(command: string, args?: unknown): Promise<unknown>;
@@ -32,5 +36,15 @@ mockIPC(
   },
   { shouldMockEvents: true },
 );
+
+const { ACTIONS } = await import('../../src/actions');
+window.actionIds = ACTIONS.map((action) => action.id);
+for (const action of ACTIONS) {
+  const { run } = action;
+  action.run = () => {
+    void window.actionRan(action.id);
+    return run();
+  };
+}
 
 await import('../../src/main');
