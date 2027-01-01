@@ -88,7 +88,7 @@ test.describe('com um contador e o testbench dele', () => {
 
     await tool(ide, 'Simulate and open the waveform').click();
     await expect.poll(simulators, { timeout: 30_000 }).toBeGreaterThan(0);
-    await ide.page.locator('.toolbar').getByRole('button', { name: 'Stop' }).click();
+    await tool(ide, 'Cancel the operation').click();
     await expect(ide.page.locator('.statusbar')).toContainText('Last: simulation cancelled');
     await expect.poll(simulators).toBe(0);
 
