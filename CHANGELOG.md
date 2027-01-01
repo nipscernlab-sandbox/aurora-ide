@@ -76,6 +76,9 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- **Procurar atualizações**, com a aba das ferramentas da AURORA já aberta,
+  só trazia a aba para a frente, sem procurar. Agora procura sempre, e
+  voltar à aba não repete a busca.
 - Um arquivo aberto que outro programa regravava como binário ficava vazio
   no editor, e o Ctrl+S apagava o conteúdo dele. Agora a aba mostra o aviso
   de arquivo binário.

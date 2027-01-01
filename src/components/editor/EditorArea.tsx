@@ -302,7 +302,7 @@ function ViewContent({ tab }: { tab: Tab }) {
     case 'settings':
       return <SettingsView />;
     case 'toolchain':
-      return <ToolchainView checkToken={tab.data?.check ?? null} />;
+      return <ToolchainView />;
     case 'schematic':
       return <SchematicView />;
     case 'synthesis':

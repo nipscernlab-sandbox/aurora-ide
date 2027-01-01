@@ -139,6 +139,8 @@ export class Engine {
 
   /** O que a interface pediu à janela e ao sistema, na ordem. */
   readonly desktop: { command: string; args: Args }[] = [];
+  /** Quantas vezes a interface procurou versão nova. */
+  updateChecks = 0;
   /** Os componentes que a interface mandou instalar. */
   readonly installed: string[] = [];
   /** O que a pessoa escolhe no próximo diálogo de arquivo; `null` cancela. */
@@ -297,7 +299,10 @@ export class Engine {
     terminal_spawn: () => ({ value: 1 }),
     terminal_resize: () => ({ value: null }),
 
-    aurora_update_check: () => ({ value: UPDATES }),
+    aurora_update_check: () => {
+      this.updateChecks += 1;
+      return { value: UPDATES };
+    },
     aurora_install: ({ components }) => {
       this.installed.push(...components);
       const outcome = { status: 'completed', succeeded: true, exit_code: 0, duration_ms: 1, result: null };
