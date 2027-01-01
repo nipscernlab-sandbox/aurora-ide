@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { ExperimentalReport, Feature, FlowOutcome as EngineOutcome } from '../../src/ipc/aurora-types';
+import type { ExperimentalReport, Feature, FlowOutcome as EngineOutcome, UpdateReport } from '../../src/ipc/aurora-types';
 import type {
   AppInfo,
   DirEntry,
@@ -87,7 +87,7 @@ const TOOLCHAIN: ToolchainInfo = {
   bundle: '2026-01-01',
   platform: 'linux-x64',
   components: [],
-  not_installed: [],
+  not_installed: ['verilator', 'yosys'],
   tools: [],
   system_compiler: null,
   compiler_error: null,
@@ -97,6 +97,16 @@ const TOOLCHAIN: ToolchainInfo = {
   surfer_web: null,
 };
 
+const UPDATES: UpdateReport = {
+  aurora: { installed: '1.0.0', latest: '1.0.0', newer: false },
+  bundle: { installed: '2026-01-01', latest: '2026-01-01', newer: false },
+  components: [],
+  prefix: null,
+  action: 'checked',
+  method: null,
+  changes: null,
+};
+
 /** Da janela: o que só muda a moldura, que o navegador não tem. */
 const WINDOW: Record<string, unknown> = {
   'plugin:window|set_decorations': null,
@@ -104,6 +114,7 @@ const WINDOW: Record<string, unknown> = {
   'plugin:window|show': null,
   'plugin:window|is_maximized': false,
   'plugin:window|is_fullscreen': false,
+  'plugin:window|set_fullscreen': null,
   'plugin:window|minimize': null,
   'plugin:window|toggle_maximize': null,
   'plugin:window|close': null,
@@ -128,6 +139,8 @@ export class Engine {
 
   /** O que a interface pediu à janela e ao sistema, na ordem. */
   readonly desktop: { command: string; args: Args }[] = [];
+  /** Os componentes que a interface mandou instalar. */
+  readonly installed: string[] = [];
   /** O que a pessoa escolhe no próximo diálogo de arquivo; `null` cancela. */
   chosen: string | null = null;
 
@@ -278,6 +291,17 @@ export class Engine {
       if (gone.length === 0) return this.missing(target);
       for (const file of gone) this.files.delete(file);
       return { value: null };
+    },
+
+    // O shell: um terminal que abre e fica quieto.
+    terminal_spawn: () => ({ value: 1 }),
+    terminal_resize: () => ({ value: null }),
+
+    aurora_update_check: () => ({ value: UPDATES }),
+    aurora_install: ({ components }) => {
+      this.installed.push(...components);
+      const outcome = { status: 'completed', succeeded: true, exit_code: 0, duration_ms: 1, result: null };
+      return { value: 2, messages: [{ type: 'finished', outcome }] };
     },
 
     /** A compilação gravada, que falha no `conta.cmm` e no `filtro.cpp`. */
