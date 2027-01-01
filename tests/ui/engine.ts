@@ -110,6 +110,7 @@ const WINDOW: Record<string, unknown> = {
   'plugin:window|destroy': null,
   'plugin:webview|set_webview_zoom': null,
   'plugin:opener|open_url': null,
+  'plugin:opener|reveal_item_in_dir': null,
   splash_close: null,
   // O roteiro de fumaça da build de desenvolvimento: nenhum.
   dev_smoke_script: null,

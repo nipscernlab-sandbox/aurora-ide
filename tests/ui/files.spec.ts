@@ -150,6 +150,20 @@ test('criar arquivo e pasta, e abrir um arquivo de fora do projeto', { tag: ['@n
   await expect(text(page)).toHaveText('de fora');
 });
 
+test('recarregar mostra o que mudou na pasta, e mostrar na pasta leva ao projeto', { tag: ['@refreshProject', '@revealProject'] }, async ({ page, engine }) => {
+  await openProject(page);
+  await page.getByRole('tab', { name: 'Files' }).click();
+  const row = page.locator(`[role="treeitem"][data-path="${PROJECT}/de_fora.txt"]`);
+  await expect(page.locator(`[role="treeitem"][data-path="${PROJECT}/conta"]`)).toBeVisible();
+  engine.files.set(`${PROJECT}/de_fora.txt`, { content: '', modified: 1 });
+  await expect(row).toHaveCount(0);
+  await menu(page, 'Project', 'Reload the project');
+  await expect(row).toBeVisible();
+
+  await menu(page, 'File', 'Open the project folder');
+  await expect.poll(() => engine.asked('plugin:opener|reveal_item_in_dir')).toEqual([{ paths: [`${PROJECT}/com_erro.spf`] }]);
+});
+
 test('fechar o projeto não perde o que falta salvar, e reabrir traz as abas', { tag: ['@closeProject', '@quit'] }, async ({ page, engine }) => {
   await openProject(page);
   await openFile(page, CPP);

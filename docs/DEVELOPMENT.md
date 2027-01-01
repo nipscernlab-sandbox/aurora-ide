@@ -95,7 +95,7 @@ campos de texto, em `src/main.tsx`).
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
 | `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |
-| `npm run test:app` | no Windows, a IDE compilada com o motor de verdade: criar, salvar, compilar, ver o erro, simular, abrir a onda, responder aos diálogos de arquivo, fechar e reabrir, um arquivo mudado por outro programa, renomear, buscar no projeto, converter para UTF-8, converter um projeto antigo, um processador em C++ e o terminal, os sinais da onda, parar uma simulação, sintetizar e exportar o esquemático, e tirar um processador; e o caminho de um aluno só com o mouse (`clicks.spec.ts`) |
+| `npm run test:app` | no Windows, a IDE compilada com o motor de verdade: criar, salvar, compilar, ver o erro, simular, abrir a onda, responder aos diálogos de arquivo, fechar e reabrir, um arquivo mudado por outro programa, renomear, buscar no projeto, converter para UTF-8, converter um projeto antigo, um processador em C++ e o terminal, os sinais da onda, parar uma simulação, sintetizar e exportar o esquemático, e tirar um processador; acrescentar arquivos, trocar o topo e o testbench, verificar com e sem lint, os dois simuladores, simular ao salvar, um testbench em Python e os relatórios; e o caminho de um aluno só com o mouse (`clicks.spec.ts`) |
 | `npm run tauri build` | o aplicativo inteiro e os instaladores da plataforma |
 
 Os testes de `tests/ui` abrem a interface compilada num navegador comum, sem o

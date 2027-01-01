@@ -26,9 +26,9 @@ export interface Ide {
   /** Troca o texto do editor ativo. */
   write(text: string): Promise<void>;
   /** Faz `action`, que abre um diálogo de arquivo do sistema, e responde a ele
-   * com `chosen` (`null` cancela). O diálogo não chega a abrir. Devolve o que
+   * com `chosen` (`null` cancela; uma lista, quando ele aceita vários). O diálogo não chega a abrir. Devolve o que
    * a IDE pediu a ele. */
-  answerDialog(kind: 'open' | 'save', chosen: string | null, action: () => Promise<void>): Promise<DialogOptions>;
+  answerDialog(kind: 'open' | 'save', chosen: string | string[] | null, action: () => Promise<void>): Promise<DialogOptions>;
   /** Espera a operação `flow` terminar bem, pela barra de status. */
   succeeded(flow: string): Promise<void>;
   /** A IDE saiu sozinha. */
@@ -173,7 +173,7 @@ async function openIde(
         await ide.page.keyboard.press('Control+Shift+P');
         const palette = ide.page.getByRole('dialog');
         await palette.getByRole('textbox').fill(name);
-        await palette.getByRole('button', { name }).click();
+        await palette.getByRole('button').filter({ has: ide.page.getByText(name, { exact: true }) }).click();
       },
       write: async (text) => {
         await ide.page.locator('.monaco-editor .view-lines').first().click();
