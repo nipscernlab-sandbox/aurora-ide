@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { FlowOutcome as EngineOutcome } from '../../src/ipc/aurora-types';
+import type { ExperimentalReport, Feature, FlowOutcome as EngineOutcome } from '../../src/ipc/aurora-types';
 import type {
   AppInfo,
   DirEntry,
@@ -128,7 +128,11 @@ export class Engine {
   /** O que a pessoa escolhe no próximo diálogo de arquivo; `null` cancela. */
   chosen: string | null = null;
 
-  private settings = structuredClone(SETTINGS);
+  /** Os recursos experimentais ligados. Mudados pelo teste, valem quando a
+   * página recarrega. */
+  readonly features = new Set<Feature>();
+  /** As preferências. Mudadas pelo teste, valem quando a página recarrega. */
+  settings = structuredClone(SETTINGS);
   private clock = 1000;
 
   constructor() {
@@ -161,6 +165,9 @@ export class Engine {
   private method(name: string): Reply {
     if (name !== 'project.status' && name !== 'experimental.list') return this.unknown(name);
     const value = answer<unknown>(name);
+    if (name === 'experimental.list') {
+      for (const c of (value as ExperimentalReport).components) c.enabled = this.features.has(c.feature);
+    }
     this.problems.push(...checkResult(name, value));
     return { value };
   }
