@@ -22,7 +22,7 @@ async function save(ide: Ide, file: string): Promise<void> {
   await expect(tab(ide, file)).not.toHaveClass(/is-dirty/);
 }
 
-test('do projeto novo à onda', async ({ ide }) => {
+test('do projeto novo à onda', { tag: ['@save', '@build', '@simulate'] }, async ({ ide }) => {
   const { page } = ide;
   await page.locator('.welcome').getByRole('button', { name: 'New project...' }).click();
   const newProject = page.getByRole('dialog', { name: 'New project' });
@@ -55,7 +55,7 @@ test('do projeto novo à onda', async ({ ide }) => {
   await expect(page.locator('.monaco-editor .view-lines').first()).toContainText('55');
 });
 
-test('abre um projeto e compila só o processador escolhido', async ({ ide }) => {
+test('abre um projeto e compila só o processador escolhido', { tag: ['@openProject', '@build'] }, async ({ ide }) => {
   const spf = await copyExample('soma', ide.projects);
   const built = (name: string) =>
     readdirSync(path.join(ide.projects, 'soma'), { recursive: true }).some((f) => path.basename(String(f)) === `${name}.v`);
@@ -75,7 +75,7 @@ test('abre um projeto e compila só o processador escolhido', async ({ ide }) =>
 test.describe('com um erro no programa', () => {
   test.use({ example: 'com_erro' });
 
-  test('corrigir e compilar de novo tira o erro', async ({ ide }) => {
+  test('corrigir e compilar de novo tira o erro', { tag: ['@build'] }, async ({ ide }) => {
     const { page } = ide;
     await target(ide).selectOption('conta');
     await tool(ide, 'Build processors').click();

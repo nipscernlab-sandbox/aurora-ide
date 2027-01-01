@@ -252,6 +252,13 @@ export class Engine {
       return { value: this.clock };
     },
 
+    fs_trash: ({ path: target }) => {
+      const gone = [...this.files.keys()].filter((file) => file === target || file.startsWith(`${target}/`));
+      if (gone.length === 0) return this.missing(target);
+      for (const file of gone) this.files.delete(file);
+      return { value: null };
+    },
+
     /** A compilação gravada, que falha no `conta.cmm` e no `filtro.cpp`. */
     flow_start: ({ request }) => {
       if (request.flow !== 'build') return this.unknown(`o fluxo ${request.flow}`);

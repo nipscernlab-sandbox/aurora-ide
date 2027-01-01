@@ -3,7 +3,7 @@
 
 import { expect, test } from './interface';
 
-test('o idioma, o tema e a pasta valem na hora e ficam guardados', async ({ page, engine }) => {
+test('o idioma, o tema e a pasta valem na hora e ficam guardados', { tag: ['@settings'] }, async ({ page, engine }) => {
   const html = page.locator('html');
   await expect(page.locator('.welcome')).toBeVisible();
   await page.keyboard.press('Control+,');

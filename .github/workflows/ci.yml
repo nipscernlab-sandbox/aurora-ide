@@ -1,9 +1,11 @@
 # CI da AURORA IDE, em cada push na main e em cada pull request:
 #
 # - a interface: os tipos gerados do schema do submódulo, o Tauri usado só em
-#   src/ipc, o TypeScript e o build do Vite;
+#   src/ipc, a lista das ações sem teste, que só diminui, o TypeScript e o
+#   build do Vite;
 # - a interface no navegador: os testes de `tests/ui`, com o motor simulado e
-#   as respostas dele conferidas contra os schemas do submódulo;
+#   as respostas dele conferidas contra os schemas do submódulo. Um deles
+#   reprova uma ação da IDE que não tem teste;
 # - o backend: formato, clippy e os testes, inclusive os fluxos de verdade,
 #   com o `aurora` compilado do submódulo como servidor e as ferramentas da
 #   última release da AURORA como bundle;
@@ -37,6 +39,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -51,6 +54,10 @@ jobs:
       # Um import do Tauri fora de src/ipc para aqui.
       - name: O Tauri só em src/ipc
         run: npm run check:tauri
+      # Num pull request, HEAD é o merge dele, e HEAD^1, a main sem ele. Na
+      # main, HEAD^1 é a main antes do último merge.
+      - name: A lista das ações sem teste só diminui
+        run: npm run check:actions -- HEAD^1
       - name: TypeScript e Vite
         run: npm run typecheck && npm run build
 

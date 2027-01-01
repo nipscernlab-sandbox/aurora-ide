@@ -14,7 +14,7 @@ const row = (ide: Ide, file: string) => ide.page.locator(`[role="treeitem"][data
 test.describe('com um contador aberto', () => {
   test.use({ example: 'contador' });
 
-  test('um arquivo mudado por outro programa não é sobrescrito sem perguntar', async ({ ide }) => {
+  test('um arquivo mudado por outro programa não é sobrescrito sem perguntar', { tag: ['@save'] }, async ({ ide }) => {
     const file = path.join(ide.projects, 'contador', 'rtl', 'contador.v');
     const disk = () => readFileSync(file, 'utf8');
     await row(ide, file).dblclick();
@@ -87,7 +87,7 @@ test.describe('com um contador aberto', () => {
   });
 });
 
-test('um projeto da estrutura antiga só é convertido com o sim, e depois compila', async ({ ide }) => {
+test('um projeto da estrutura antiga só é convertido com o sim, e depois compila', { tag: ['@convertLayout'] }, async ({ ide }) => {
   const spf = await copyExample('soma', ide.projects);
   const root = path.dirname(spf);
   const at = (...parts: string[]) => path.join(root, ...parts);
@@ -129,7 +129,7 @@ test('um projeto da estrutura antiga só é convertido com o sim, e depois compi
   expect(readFileSync(at('soma', 'soma', 'soma.v'), 'utf8')).not.toBe('module soma; endmodule\n');
 });
 
-test('um processador novo em C++ não pede a arquitetura, e compila', async ({ ide }) => {
+test('um processador novo em C++ não pede a arquitetura, e compila', { tag: ['@newProcessor', '@build'] }, async ({ ide }) => {
   const { page } = ide;
   const spf = await copyExample('contador', ide.projects);
   await ide.answerDialog('open', spf, () => ide.command('Open project...'));

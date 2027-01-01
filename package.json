@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "check:tauri": "node scripts/check-tauri-layer.mjs",
+    "check:actions": "node scripts/check-action-exceptions.mjs",
     "test:ui": "playwright test -c playwright.ui.config.ts",
     "record:engine": "node tests/ui/record.mjs",
     "test:app": "playwright test",

@@ -21,7 +21,7 @@ async function createProject(ide: Ide, name: string): Promise<string> {
 /** Todos os arquivos de uma pasta, com `/`. */
 const filesIn = (dir: string) => readdirSync(dir, { recursive: true }).map((f) => String(f).replaceAll('\\', '/'));
 
-test('cria um projeto, edita um arquivo e salva no disco', async ({ ide }) => {
+test('cria um projeto, edita um arquivo e salva no disco', { tag: ['@commandPalette', '@newProject', '@newVerilog', '@save'] }, async ({ ide }) => {
   const root = await createProject(ide, 'demo');
 
   await ide.command('New Verilog module...');
@@ -42,7 +42,7 @@ test('cria um projeto, edita um arquivo e salva no disco', async ({ ide }) => {
   expect(readFileSync(path.join(root, file!), 'utf8')).toBe(source);
 });
 
-test('compila um processador novo em C±', async ({ ide }) => {
+test('compila um processador novo em C±', { tag: ['@newProcessor', '@build'] }, async ({ ide }) => {
   const root = await createProject(ide, 'demo');
 
   await ide.command('New SAPHO processor...');
@@ -59,7 +59,7 @@ test('compila um processador novo em C±', async ({ ide }) => {
 test.describe('com um erro no programa', () => {
   test.use({ example: 'com_erro' });
 
-  test('mostra o erro em Problems, e o clique leva à linha', async ({ ide }) => {
+  test('mostra o erro em Problems, e o clique leva à linha', { tag: ['@build'] }, async ({ ide }) => {
     await ide.page.keyboard.press('F6');
     await expect(ide.page.locator('.statusbar')).toContainText('Last: build failed', { timeout: 60_000 });
     await ide.page.getByRole('tab', { name: 'Problems' }).click();
@@ -75,7 +75,7 @@ test.describe('com um erro no programa', () => {
 test.describe('com um contador e o testbench dele', () => {
   test.use({ example: 'contador' });
 
-  test('simula e abre a onda numa aba', async ({ ide }) => {
+  test('simula e abre a onda numa aba', { tag: ['@simulate'] }, async ({ ide }) => {
     await ide.page.keyboard.press('F8');
     await ide.succeeded('simulation');
 
@@ -84,7 +84,7 @@ test.describe('com um contador e o testbench dele', () => {
     await expect(ide.page.locator('.wave-view__veil')).toBeHidden();
   });
 
-  test('fechar com um arquivo não salvo pergunta antes', async ({ ide }) => {
+  test('fechar com um arquivo não salvo pergunta antes', { tag: ['@quickOpen'] }, async ({ ide }) => {
     await ide.command('Open project file...');
     await ide.page.getByRole('dialog').getByRole('textbox').fill('contador.v');
     // A lista chega depois do diálogo, e o Enter sem ela não faz nada.

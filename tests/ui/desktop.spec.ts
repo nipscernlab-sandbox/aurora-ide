@@ -62,7 +62,7 @@ test('fechar com um arquivo não salvo pergunta antes', async ({ page, engine })
   await expect.poll(() => engine.asked('plugin:window|destroy')).toHaveLength(1);
 });
 
-test('abrir um projeto pede só arquivos .spf e abre o escolhido', async ({ page, engine }) => {
+test('abrir um projeto pede só arquivos .spf e abre o escolhido', { tag: ['@openProject'] }, async ({ page, engine }) => {
   engine.chosen = `${PROJECT}/com_erro.spf`;
   await page.getByRole('button', { name: /^Open project/ }).first().click();
   await expect.poll(() => engine.asked('plugin:dialog|open')).toHaveLength(1);
@@ -72,7 +72,7 @@ test('abrir um projeto pede só arquivos .spf e abre o escolhido', async ({ page
   await expect(page.locator('.titlebar__title')).toHaveText('com_erro - AURORA IDE');
 });
 
-test('um link da ajuda abre no navegador do sistema', async ({ page, engine }) => {
+test('um link da ajuda abre no navegador do sistema', { tag: ['@saphoManual'] }, async ({ page, engine }) => {
   await page.getByRole('menuitem', { name: 'Help' }).or(page.getByRole('button', { name: 'Help' })).first().click();
   await page.getByRole('menuitem', { name: /SAPHO manual/i }).click();
   await expect.poll(() => engine.asked('plugin:opener|open_url')).toHaveLength(1);
