@@ -50,6 +50,31 @@ test.describe('com um contador aberto', () => {
     expect(disk()).toBe('// de fora 3');
   });
 
+  test('a busca acha o texto no disco, e um arquivo antigo passa a UTF-8', { tag: ['@findInFiles', '@convertToUtf8'] }, async ({ ide }) => {
+    const { page } = ide;
+    const file = path.join(ide.projects, 'contador', 'rtl', 'contador.v');
+    // Como os editores antigos do Windows gravavam o acento.
+    const source = 'module contador;\n// contagem rápida\nendmodule\n';
+    writeFileSync(file, source, 'latin1');
+
+    await page.keyboard.press('Control+Shift+F');
+    await page.getByPlaceholder('Search the project').fill('contagem');
+    await expect(page.locator('.search__status')).toContainText('1 matches in 1 files');
+    await page.locator('.search__match').click();
+    await expect(tab(ide, 'contador.v')).toBeVisible();
+    await expect(page.locator('.statusbar')).toContainText('Ln 2');
+    await expect(text(ide)).toContainText('rápida');
+
+    await page.locator('.statusbar').getByRole('button', { name: 'Windows-1252' }).click();
+    const question = page.getByRole('dialog', { name: 'Convert to UTF-8' });
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    expect(readFileSync(file, 'latin1')).toBe(source);
+    await page.locator('.statusbar').getByRole('button', { name: 'Windows-1252' }).click();
+    await question.getByRole('button', { name: 'Convert and save' }).click();
+    await expect(page.locator('.statusbar').getByText('UTF-8', { exact: true })).toBeVisible();
+    expect(readFileSync(file, 'utf8')).toBe(source);
+  });
+
   test('renomear leva junto o .spf e a aba, e não apaga outro arquivo', async ({ ide }) => {
     const { page } = ide;
     const root = path.join(ide.projects, 'contador');
