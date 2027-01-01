@@ -17,6 +17,8 @@ test('edita um arquivo e salva', async ({ page, engine }) => {
   await openProject(page);
   await page.keyboard.press('Control+P');
   await page.getByRole('dialog').getByRole('textbox').fill('conta.cmm');
+  // A lista chega depois do diálogo, e o Enter sem ela não faz nada.
+  await expect(page.locator('.palette__item').first()).toContainText('conta.cmm');
   await page.keyboard.press('Enter');
   const tab = page.getByRole('tab', { name: 'conta.cmm' });
   await expect(tab).toBeVisible();

@@ -87,6 +87,8 @@ test.describe('com um contador e o testbench dele', () => {
   test('fechar com um arquivo não salvo pergunta antes', async ({ ide }) => {
     await ide.command('Open project file...');
     await ide.page.getByRole('dialog').getByRole('textbox').fill('contador.v');
+    // A lista chega depois do diálogo, e o Enter sem ela não faz nada.
+    await expect(ide.page.locator('.palette__item').first()).toContainText('contador.v');
     await ide.page.keyboard.press('Enter');
     const tab = ide.page.getByRole('tab', { name: 'contador.v' });
     await expect(tab).toBeVisible();
