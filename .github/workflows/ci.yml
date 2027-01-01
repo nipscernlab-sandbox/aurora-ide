@@ -179,7 +179,7 @@ jobs:
           AURORA_REPO: nipscernlab-sandbox/aurora
           AURORA_SETUP_ARGS: >-
             /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /TYPE=avancada
-            /COMPONENTS="aurora,yanc,icarus,yosys,surfer_aurora" /TASKS=""
+            /COMPONENTS="aurora,yanc,icarus,verilator,cocotb,yosys,surfer_aurora" /TASKS=""
             /DIR="${{ runner.temp }}\aurora"
         run: ./vendor/aurora/install.ps1
       - name: A IDE com o motor de verdade

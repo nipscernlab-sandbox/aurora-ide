@@ -97,7 +97,7 @@ test.describe('com um contador e o testbench dele', () => {
     await ide.succeeded('simulation');
   });
 
-  test('sintetiza, desenha o esquemático e o exporta', { tag: ['@synthesize'] }, async ({ ide }) => {
+  test('sintetiza, desenha o esquemático e o exporta', { tag: ['@synthesize', '@showStatistics', '@showSchematic'] }, async ({ ide }) => {
     const { page } = ide;
     await tool(ide, 'Synthesize and draw the schematic').click();
     await ide.succeeded('synthesis');
@@ -107,6 +107,12 @@ test.describe('com um contador e o testbench dele', () => {
     const file = path.join(ide.projects, 'contador.svg');
     await ide.answerDialog('save', file, () => page.locator('.rtlViewer').getByRole('button', { name: /SVG/ }).click());
     await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain('<svg');
+
+    await ide.command('Synthesis statistics');
+    await expect(page.locator('.synthesis')).toContainText('Synthesis: contador');
+    await expect(page.locator('.synthesis .table tr').first()).toBeVisible();
+    await ide.command('Schematic');
+    await expect(page.locator('.rtlViewer__stage')).toBeVisible();
   });
 });
 
