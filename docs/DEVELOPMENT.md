@@ -94,7 +94,7 @@ campos de texto, em `src/main.tsx`).
 | `cd src-tauri && cargo clippy` | o backend, com os avisos do clippy |
 | `cd src-tauri && cargo test` | os testes do backend: unidade e os fluxos de verdade |
 | `scripts/test-window.ps1 -Exe <aurora-ide.exe>` | no Windows, que a janela cabe na tela em que abre |
-| `npm run test:app` | no Windows, a IDE compilada com o motor de verdade: criar, salvar, compilar, ver o erro, simular, abrir a onda e fechar |
+| `npm run test:app` | no Windows, a IDE compilada com o motor de verdade: criar, salvar, compilar, ver o erro, simular, abrir a onda, responder aos diálogos de arquivo e fechar |
 | `npm run tauri build` | o aplicativo inteiro e os instaladores da plataforma |
 
 Os testes de `tests/ui` abrem a interface compilada num navegador comum, sem o
@@ -150,6 +150,13 @@ $env:AURORA_IDE_CLI = "$PWD\vendor\aurora\target\debug\aurora.exe"
 $env:AURORA_TEST_BUNDLE = "$env:LOCALAPPDATA\Programs\AURORA\toolchain"
 npm run test:app
 ```
+
+Um diálogo de arquivo é do sistema, e o Playwright não o alcança. Com
+`ide.answerDialog(...)` (`tests/app/ide.ts`), o teste responde no lugar dele: na
+página da IDE aberta, ele troca por um instante o `fetch` com que a interface
+chama o Tauri, e o diálogo não abre. A IDE não tem nada para isso, nem variável
+nem comando: numa instalação normal, não há o que ligar. O diálogo em si não é
+testado.
 
 Ao falhar, o teste guarda em `test-results/` a gravação dos passos, que o
 `npx playwright show-trace` abre.
