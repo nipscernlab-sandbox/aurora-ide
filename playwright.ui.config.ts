@@ -15,6 +15,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // Sem repetir, como em playwright.config.ts.
   retries: 0,
+  // A rodada noturna do CI repete cada teste, para achar os instáveis.
+  repeatEach: Number(process.env.AURORA_TEST_REPEAT || 1),
   failOnFlakyTests: !!process.env.CI,
   reporter: 'list',
   use: {
