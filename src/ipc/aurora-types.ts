@@ -452,6 +452,7 @@ export type Event =
    * Um passo começou: o processo vai ser iniciado.
    */
   | {
+      event: 'step_started';
       /**
        * Qual passo.
        */
@@ -464,7 +465,6 @@ export type Event =
        * O que vai ser executado.
        */
       command: Invocation;
-      event: 'step_started';
     }
   /**
    * Uma linha que o processo escreveu, sem o fim de linha. Linhas de
@@ -472,6 +472,7 @@ export type Event =
    * ser exatamente a ordem em que o processo as escreveu.
    */
   | {
+      event: 'output';
       /**
        * O passo que escreveu.
        */
@@ -498,12 +499,12 @@ export type Event =
        * mensagem conta como `false`.
        */
       diagnostic: boolean;
-      event: 'output';
     }
   /**
    * O processo do passo terminou.
    */
   | {
+      event: 'step_finished';
       /**
        * Qual passo.
        */
@@ -520,7 +521,6 @@ export type Event =
        * Duração, em milissegundos.
        */
       duration_ms: number;
-      event: 'step_finished';
     };
 /**
  * De qual saída do processo veio uma linha. Em JSON: `"stdout"` ou
@@ -597,27 +597,28 @@ export type Peripheral =
    * Chaves deslizantes: o bit fica no valor da chave.
    */
   | {
+      kind: 'switches';
       /**
        * O sinal de entrada.
        */
       signal: string;
-      kind: 'switches';
     }
   /**
    * Botões: o bit muda enquanto o botão está apertado (vai a 0 num sinal
    * ativo em baixo, como os KEY das placas da Terasic).
    */
   | {
+      kind: 'buttons';
       /**
        * O sinal de entrada.
        */
       signal: string;
-      kind: 'buttons';
     }
   /**
    * LEDs, um por bit.
    */
   | {
+      kind: 'leds';
       /**
        * O sinal de saída.
        */
@@ -626,7 +627,6 @@ export type Peripheral =
        * A cor dos LEDs.
        */
       color: LedColor;
-      kind: 'leds';
     }
   /**
    * Displays de 7 segmentos, um sinal por dígito, da esquerda para a
@@ -634,17 +634,18 @@ export type Peripheral =
    * ponto decimal.
    */
   | {
+      kind: 'seven_segment';
       /**
        * Os dígitos, da esquerda para a direita.
        */
       digits: string[];
-      kind: 'seven_segment';
     }
   /**
    * Saída de vídeo VGA (ou o vídeo paralelo de um transmissor HDMI): a
    * placa virtual remonta a imagem pelos sinais de sincronismo.
    */
   | {
+      kind: 'vga';
       /**
        * O canal vermelho.
        */
@@ -674,12 +675,12 @@ export type Peripheral =
        * (`VGA_CLK`), se a placa tem.
        */
       clock?: string | null;
-      kind: 'vga';
     }
   /**
    * Teclado PS/2: o projeto recebe os quadros do teclado nos dois fios.
    */
   | {
+      kind: 'ps2';
       /**
        * O relógio do teclado (entrada do FPGA).
        */
@@ -688,12 +689,12 @@ export type Peripheral =
        * O dado do teclado (entrada do FPGA).
        */
       data: string;
-      kind: 'ps2';
     }
   /**
    * Porta serial (UART).
    */
   | {
+      kind: 'uart';
       /**
        * O que o projeto transmite (saída do FPGA).
        */
@@ -706,7 +707,6 @@ export type Peripheral =
        * A velocidade padrão, em bits por segundo.
        */
       baud: number;
-      kind: 'uart';
     };
 /**
  * A cor de um LED.
@@ -736,6 +736,7 @@ export type BitSource =
    * Um bit de um sinal da placa, invertido ou não.
    */
   | {
+      kind: 'pin';
       /**
        * O sinal.
        */
@@ -748,17 +749,16 @@ export type BitSource =
        * Invertido (`!`).
        */
       invert: boolean;
-      kind: 'pin';
     }
   /**
    * Um valor fixo.
    */
   | {
+      kind: 'constant';
       /**
        * O valor.
        */
       value: boolean;
-      kind: 'constant';
     };
 /**
  * Como terminou a correção.
@@ -805,11 +805,11 @@ export type Finding =
    * atribuída, ou depende de algo que não é.
    */
   | {
+      kind: 'undriven_output';
       /**
        * A saída.
        */
       output: string;
-      kind: 'undriven_output';
     }
   /**
    * Só erra com o reset ativo: o reset não faz o que o enunciado pede
@@ -825,6 +825,7 @@ export type Finding =
    * resolvido: a simulação passa, e o circuito não é o que parece.
    */
   | {
+      kind: 'latch_inferred';
       /**
        * O sinal (`modulo.sinal` quando é de um submódulo).
        */
@@ -833,7 +834,6 @@ export type Finding =
        * A linha do `always` que gerou o latch, no arquivo do aluno.
        */
       line: number | null;
-      kind: 'latch_inferred';
     };
 /**
  * Para onde [`Project::reorder_file`] leva um arquivo na lista dele. Em
@@ -877,17 +877,18 @@ export type FlowRequest =
    * relatório.
    */
   | {
+      flow: 'build';
       /**
        * Os processadores; vazio é todos os do projeto.
        */
       processors?: string[];
-      flow: 'build';
     }
   /**
    * Verifica o Verilog que está no disco, sem compilar os processadores.
    * Grava relatório.
    */
   | {
+      flow: 'check';
       /**
        * Só os módulos deste arquivo como raiz.
        */
@@ -901,18 +902,17 @@ export type FlowRequest =
        * Acrescenta o `verilator --lint-only`.
        */
       lint?: boolean;
-      flow: 'check';
     }
   /**
    * A hierarquia do design e de cada testbench, elaborada pelo Icarus,
    * do que está no disco. Não compila nem grava relatório.
    */
   | {
+      flow: 'hierarchy';
       /**
        * Só este processador.
        */
       processor?: string | null;
-      flow: 'hierarchy';
     }
   /**
    * Compila os processadores que faltam (parando no primeiro que falhar)
@@ -920,6 +920,7 @@ export type FlowRequest =
    * pedido.
    */
   | {
+      flow: 'simulate';
       /**
        * Simula este processador com o testbench do YANC; `None`, a
        * simulação do projeto.
@@ -949,13 +950,13 @@ export type FlowRequest =
        * [`FlowOptions::wave`]. A simulação rápida não tem onda.
        */
       open_wave?: boolean;
-      flow: 'simulate';
     }
   /**
    * Compila os processadores que faltam e sintetiza o processador ou o
    * topo do projeto com o Yosys. Grava relatório.
    */
   | {
+      flow: 'synthesize';
       /**
        * Sintetiza só este processador; `None`, o topo do projeto.
        */
@@ -973,13 +974,13 @@ export type FlowRequest =
        * [`FlowOptions::viewer_opener`].
        */
       open_viewer?: boolean;
-      flow: 'synthesize';
     }
   /**
    * Desenha outro módulo de um netlist que já existe, sem sintetizar de
    * novo. Sem relatório.
    */
   | {
+      flow: 'schematic';
       /**
        * O `hierarchy.json` da síntese.
        */
@@ -992,7 +993,6 @@ export type FlowRequest =
        * Escrever a largura dos barramentos nas arestas.
        */
       bus_widths?: boolean;
-      flow: 'schematic';
     }
   /**
    * Compila os processadores e depois o projeto para a placa do
@@ -1006,11 +1006,11 @@ export type FlowRequest =
    * sem relatório.
    */
   | {
+      flow: 'fpga_program';
       /**
        * O cabo; `None`, o primeiro que o Quartus lista.
        */
       cable?: string | null;
-      flow: 'fpga_program';
     }
   /**
    * Corrige um exercício do `aurora learn` e grava se ele está resolvido;
@@ -1019,6 +1019,7 @@ export type FlowRequest =
    * `unsupported`. Sem relatório.
    */
   | {
+      flow: 'learn';
       /**
        * A pasta de exercícios (ou uma pasta dentro dela).
        */
@@ -1027,7 +1028,6 @@ export type FlowRequest =
        * O exercício.
        */
       exercise: string;
-      flow: 'learn';
     };
 /**
  * Qual simulador usar. Em JSON: `"icarus"`, `"verilator"` ou `"ghdl"`.
@@ -1075,11 +1075,11 @@ export type WaveSource =
    * Um arquivo VCD, FST ou GHW.
    */
   | {
+      kind: 'file';
       /**
        * O arquivo.
        */
       path: string;
-      kind: 'file';
     }
   /**
    * A onda da simulação de um processador do projeto, ou, sem
@@ -1087,11 +1087,11 @@ export type WaveSource =
    * ([`waveform_path`](crate::waveform_path)).
    */
   | {
+      kind: 'project';
       /**
        * O processador; `None`, o projeto.
        */
       processor?: string | null;
-      kind: 'project';
     };
 /**
  * O que fazer com o layout dos processadores SAPHO ao abrir a onda.
@@ -1120,11 +1120,11 @@ export type LayoutPolicy =
    * exercício do aurora-learn).
    */
   | {
+      kind: 'file';
       /**
        * O arquivo (`.surf.ron` ou `.sucl`).
        */
       path: string;
-      kind: 'file';
     };
 /**
  * Uma mudança na escolha de sinais da onda do testbench do projeto
@@ -1205,6 +1205,7 @@ export type BoardInput =
    * (bit 1 = apertado; a polaridade da placa é aplicada no pino).
    */
   | {
+      kind: 'set';
       /**
        * O periférico (`SW`, `KEY`).
        */
@@ -1213,7 +1214,6 @@ export type BoardInput =
        * Os bits, do bit 0 em diante.
        */
       value: number;
-      kind: 'set';
     }
   /**
    * Uma tecla do teclado do computador, apertada ou solta, para o teclado
@@ -1221,6 +1221,7 @@ export type BoardInput =
    * `Enter`, `ArrowUp`, `IntlRo`).
    */
   | {
+      kind: 'key';
       /**
        * O periférico PS/2.
        */
@@ -1233,7 +1234,6 @@ export type BoardInput =
        * Apertada (`true`) ou solta (`false`).
        */
       pressed: boolean;
-      kind: 'key';
     }
   /**
    * Texto: no teclado PS/2, cada caractere vira as teclas que o digitam
@@ -1241,6 +1241,7 @@ export type BoardInput =
    * comum); na UART, os bytes em UTF-8.
    */
   | {
+      kind: 'text';
       /**
        * O teclado PS/2 ou a UART.
        */
@@ -1249,12 +1250,12 @@ export type BoardInput =
        * O texto.
        */
       text: string;
-      kind: 'text';
     }
   /**
    * Bytes crus: códigos de tecla do PS/2 ou bytes para o RX da UART.
    */
   | {
+      kind: 'bytes';
       /**
        * O teclado PS/2 ou a UART.
        */
@@ -1263,7 +1264,6 @@ export type BoardInput =
        * Os bytes.
        */
       bytes: number[];
-      kind: 'bytes';
     }
   /**
    * Para a simulação, com o estado atual na tela.
@@ -1281,21 +1281,21 @@ export type BoardInput =
    * Roda esse número de flancos de relógio e para.
    */
   | {
+      kind: 'step';
       /**
        * Quantos flancos (dois por ciclo de um relógio).
        */
       edges: number;
-      kind: 'step';
     }
   /**
    * Limita a velocidade: 1 é o tempo real, 0 é o mais rápido possível.
    */
   | {
+      kind: 'speed';
       /**
        * Segundos simulados por segundo de relógio; 0 sem limite.
        */
       limit: number;
-      kind: 'speed';
     };
 /**
  * Uma versão de um arquivo, para `git.read_file`.
@@ -1735,22 +1735,22 @@ export type LoginPoll =
    * Ainda não autorizou: pergunte de novo depois de `interval` segundos.
    */
   | {
+      state: 'pending';
       /**
        * O intervalo, em segundos (o GitHub o aumenta se a pergunta vier
        * cedo demais).
        */
       interval: number;
-      state: 'pending';
     }
   /**
    * Entrou.
    */
   | {
+      state: 'done';
       /**
        * A conta.
        */
       account: Account;
-      state: 'done';
     }
   /**
    * O código venceu antes da autorização.
@@ -1773,27 +1773,28 @@ export type Notification =
    * Uma fase começou.
    */
   | {
+      type: 'phase';
       /**
        * Qual.
        */
       phase: Phase;
-      type: 'phase';
     }
   /**
    * Eventos do core, na ordem em que aconteceram.
    */
   | {
+      type: 'events';
       /**
        * Os eventos (`step_started`, `output`, `step_finished`).
        */
       events: Event[];
-      type: 'events';
     }
   /**
    * Linhas de saída que ficaram de fora ([`Throttle`]), no lugar onde
    * estariam: antes da próxima linha que passou ou do fim do passo.
    */
   | {
+      type: 'output_omitted';
       /**
        * O passo que as escreveu.
        */
@@ -1806,48 +1807,47 @@ export type Notification =
        * Quantas.
        */
       lines: number;
-      type: 'output_omitted';
     }
   /**
    * Um processador terminou de compilar.
    */
   | {
+      type: 'build';
       /**
        * O resultado.
        */
       result: BuildResult;
-      type: 'build';
     }
   /**
    * A placa virtual subiu ([`crate::virtual_board::run`]): a placa, o topo
    * e os periféricos.
    */
   | {
+      type: 'vboard_ready';
       /**
        * A placa virtual.
        */
       layout: BoardLayout;
-      type: 'vboard_ready';
     }
   /**
    * O estado da placa virtual: LEDs, segmentos e UART.
    */
   | {
+      type: 'vboard_state';
       /**
        * O estado.
        */
       state: BoardState;
-      type: 'vboard_state';
     }
   /**
    * Um quadro de vídeo novo da placa virtual.
    */
   | {
+      type: 'vboard_frame';
       /**
        * O quadro, em PNG.
        */
       frame: Frame;
-      type: 'vboard_frame';
     }
   /**
    * As linhas que o projeto escreveu na placa virtual (`$display`), em
@@ -1855,6 +1855,7 @@ export type Notification =
    * contadas.
    */
   | {
+      type: 'vboard_output';
       /**
        * As linhas, na ordem.
        */
@@ -1863,24 +1864,24 @@ export type Notification =
        * Quantas ficaram de fora deste lote, depois de `lines`.
        */
       omitted: number;
-      type: 'vboard_output';
     }
   /**
    * Um evento do `flow.watch` ([`crate::watch`]): rodadas, fases,
    * resultados.
    */
   | {
+      type: 'watch';
       /**
        * O evento.
        */
       event: WatchEvent;
-      type: 'watch';
     }
   /**
    * Progresso de uma instalação ou atualização da AURORA (o evento do
    * instalador, serializado por ele; o core não conhece o tipo).
    */
   | {
+      type: 'install';
       /**
        * O evento, em JSON.
        */
@@ -1890,7 +1891,6 @@ export type Notification =
        * ausente no que é só barra de progresso.
        */
       line?: string | null;
-      type: 'install';
     };
 /**
  * A fase de um fluxo que começou. Os nomes são os que o Studio mostra;
@@ -1956,27 +1956,28 @@ export type WatchEvent =
    * mudou a lista (um arquivo registrado no `.spf`, um fonte criado).
    */
   | {
+      event: 'watching';
       /**
        * Os arquivos, em ordem; um registrado no `.spf` entra mesmo que
        * ainda não exista.
        */
       inputs: string[];
-      event: 'watching';
     }
   /**
    * Arquivos vigiados que mudaram, foram criados ou foram apagados.
    */
   | {
+      event: 'changed';
       /**
        * Os arquivos, em ordem.
        */
       paths: string[];
-      event: 'changed';
     }
   /**
    * Uma rodada começou.
    */
   | {
+      event: 'run_started';
       /**
        * O número da rodada, a partir de 1.
        */
@@ -1986,13 +1987,13 @@ export type WatchEvent =
        * ao começar.
        */
       trigger: string[];
-      event: 'run_started';
     }
   /**
    * Uma fase da rodada começou ([`Progress::Phase`]). Vem uma vez por fase
    * em cada rodada, mesmo quando o projeto ocupado a faz recomeçar.
    */
   | {
+      event: 'phase';
       /**
        * A rodada.
        */
@@ -2001,12 +2002,12 @@ export type WatchEvent =
        * A fase.
        */
       phase: Phase;
-      event: 'phase';
     }
   /**
    * Um processador da rodada terminou de compilar ([`Progress::Built`]).
    */
   | {
+      event: 'built';
       /**
        * A rodada.
        */
@@ -2015,7 +2016,6 @@ export type WatchEvent =
        * O resultado.
        */
       result: BuildResult;
-      event: 'built';
     }
   /**
    * O projeto está ocupado e a rodada espera: pela trava de outra
@@ -2025,6 +2025,7 @@ export type WatchEvent =
    * rodada.
    */
   | {
+      event: 'blocked';
       /**
        * A rodada.
        */
@@ -2034,13 +2035,13 @@ export type WatchEvent =
        * processador ou o projeto); na fila, o do projeto.
        */
       operation: string;
-      event: 'blocked';
     }
   /**
    * A rodada foi até o fim; `outcome.status` diz como (`succeeded`,
    * `failed`, `timed_out`).
    */
   | {
+      event: 'run_finished';
       /**
        * A rodada.
        */
@@ -2049,18 +2050,17 @@ export type WatchEvent =
        * O resultado do fluxo.
        */
       outcome: FlowOutcome;
-      event: 'run_finished';
     }
   /**
    * A rodada foi cancelada: por uma gravação, e outra rodada vem logo, ou
    * pelo fim do watch.
    */
   | {
+      event: 'run_cancelled';
       /**
        * A rodada.
        */
       run: number;
-      event: 'run_cancelled';
     }
   /**
    * A AURORA não conseguiu rodar a rodada (um `.spf` inválido no meio da
@@ -2069,6 +2069,7 @@ export type WatchEvent =
    * erro.
    */
   | {
+      event: 'run_error';
       /**
        * A rodada.
        */
@@ -2077,7 +2078,6 @@ export type WatchEvent =
        * O erro.
        */
       error: ErrorInfo;
-      event: 'run_error';
     }
   /**
    * O watch terminou. É sempre o último evento. Um erro antes de começar
@@ -2085,12 +2085,12 @@ export type WatchEvent =
    * [`run`] sem evento nenhum.
    */
   | {
+      event: 'stopped';
       /**
        * Por que terminou sem ser pedido: o projeto sumiu. Vazio quando o
        * [`Control`] cancelou.
        */
       error: ErrorInfo | null;
-      event: 'stopped';
     };
 /**
  * Como um pedido terminou, do ponto de vista de quem o atende.
@@ -3456,6 +3456,11 @@ export interface AddedFile {
    * escolhido.
    */
   selected: boolean;
+  /**
+   * Avisos sobre o arquivo, em inglês: um que não está em UTF-8 entra no
+   * projeto, lido como Windows-1252, com o aviso. O arquivo não muda.
+   */
+  warnings: string[];
 }
 /**
  * O resultado de [`build`]. Ver o módulo `pipeline` para os campos comuns a
@@ -5678,7 +5683,8 @@ export interface HierarchyResult {
    */
   steps: StepReport[];
   /**
-   * Os erros e avisos de todas as elaborações, com arquivo e linha.
+   * Os erros e avisos de todas as elaborações, com arquivo e linha,
+   * depois do aviso de cada arquivo que não está em UTF-8.
    */
   diagnostics: Diagnostic[];
   /**
