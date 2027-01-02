@@ -168,6 +168,7 @@ const CONVERSATION: AgentEvent[] = [
 /** Os métodos do motor com resposta gravada (record.mjs). */
 const RECORDED = new Set([
   'project.status',
+  'processor.defaults',
   'experimental.list',
   'fpga.boards',
   'fpga.config',

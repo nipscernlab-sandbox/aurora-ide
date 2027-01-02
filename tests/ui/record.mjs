@@ -100,6 +100,7 @@ try {
   const spf = path.join(project, `${EXAMPLE}.spf`);
   save('experimental.list', await ask('experimental.list'));
   save('project.status', await ask('project.status', { project: spf }));
+  save('processor.defaults', await ask('processor.defaults'));
   const request = { flow: 'build' };
   const command = await ask('flow.command', { request, program: 'aurora-ide' });
   notifications = [];

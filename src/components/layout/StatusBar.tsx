@@ -156,7 +156,7 @@ function EncodingItem() {
   const t = useT();
   const encoding = useEditor((s) => activeTextDoc(s)?.encoding ?? null);
   if (!encoding) return null;
-  if (encoding === 'utf-8') return <span className="statusbar__item">{t('encoding.utf-8')}</span>;
+  if (encoding === 'utf-8') return <span className="statusbar__item statusbar__item--detail">{t('encoding.utf-8')}</span>;
   return (
     <button
       type="button"
@@ -274,16 +274,16 @@ export function StatusBar() {
         {/* O modo do Vim e a linha de comando (`:w`, `/busca`), escritos pelo monaco-vim. */}
         <span ref={setVimStatusNode} className={`statusbar__item statusbar__vim${vim && activeIsFile ? '' : ' is-hidden'}`} />
         {activeIsFile && cursor && shown('cursor') && (
-          <span className="statusbar__item">{t('status.cursor', { line: cursor.line, col: cursor.column })}</span>
+          <span className="statusbar__item statusbar__item--detail">{t('status.cursor', { line: cursor.line, col: cursor.column })}</span>
         )}
         {shown('encoding') && <EncodingItem />}
-        {activeIsFile && languageId && shown('language') && <span className="statusbar__item">{languageLabel(languageId)}</span>}
-        {shown('simulator') && <span className="statusbar__item">{simulatorLabel(simulator)}</span>}
+        {activeIsFile && languageId && shown('language') && <span className="statusbar__item statusbar__item--extra">{languageLabel(languageId)}</span>}
+        {shown('simulator') && <span className="statusbar__item statusbar__item--extra">{simulatorLabel(simulator)}</span>}
         <UpdateIndicator />
         {shown('bundle') && (
           <button
             type="button"
-            className={`statusbar__item statusbar__button${toolchain && !toolchain.found ? ' text-warn' : ''}`}
+            className={`statusbar__item statusbar__button${toolchain && !toolchain.found ? ' text-warn' : ' statusbar__item--extra'}`}
             onClick={() => useEditor.getState().openView('toolchain')}
           >
             {toolchain?.found ? t('status.bundle', { bundle: toolchain.bundle ?? '' }) : toolchain ? t('status.toolchainMissing') : ''}

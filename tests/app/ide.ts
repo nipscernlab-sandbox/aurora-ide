@@ -31,6 +31,9 @@ export interface Ide {
   answerDialog(kind: 'open' | 'save', chosen: string | string[] | null, action: () => Promise<void>): Promise<DialogOptions>;
   /** Espera a operação `flow` terminar bem, pela barra de status. */
   succeeded(flow: string): Promise<void>;
+  /** Muda o tamanho da janela de verdade pelo Windows, em pixels CSS. O mínimo
+   * da janela não vale aqui: o Windows só o aplica a quem arrasta a borda. */
+  resize(width: number, height: number): Promise<void>;
   /** A IDE saiu sozinha. */
   closed(): Promise<void>;
   /** Abre de novo a IDE que acabou de sair, com as mesmas pastas. A `page`
@@ -214,6 +217,18 @@ async function openIde(
       succeeded: async (flow) => {
         const last = ide.page.locator('.statusbar').getByText(/^Last: /);
         await expect(last).toContainText(`Last: ${flow} ok`, { timeout: 60_000 });
+      },
+      resize: async (width, height) => {
+        const scale = await ide.page.evaluate(() => devicePixelRatio);
+        // 0x16 é SWP_NOMOVE, SWP_NOZORDER e SWP_NOACTIVATE.
+        const script = `
+          $type = Add-Type -PassThru -Name Window -Namespace Test -MemberDefinition '
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);'
+          [void]$type::SetProcessDPIAware()
+          $window = (Get-Process -Id ${child.pid}).MainWindowHandle
+          if (-not $type::SetWindowPos($window, 0, 0, 0, ${Math.round(width * scale)}, ${Math.round(height * scale)}, 0x16)) { exit 1 }`;
+        execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { stdio: 'pipe' });
       },
       closed: async () => {
         await until('a IDE sair', 15_000, () => (running(child) ? undefined : true));

@@ -39,6 +39,7 @@ import {
   SquareFunction,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import {
   addVerilogFiles,
@@ -1193,10 +1194,13 @@ function DragGhost() {
   const y = useDrag((s) => s.y);
   const allowed = useDrag((s) => s.allowed);
   if (!source) return null;
-  return (
+  // Fora da região: o `container` dela, num WebView antigo, mudaria a origem
+  // do `position: fixed`.
+  return createPortal(
     <div className={`drag-ghost${allowed ? '' : ' is-denied'}`} style={{ left: x + 12, top: y + 8 }}>
       {baseName(source.path)}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

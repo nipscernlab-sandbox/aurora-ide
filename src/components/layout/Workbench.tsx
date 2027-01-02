@@ -28,7 +28,7 @@ import { useEditor } from '../../state/editor';
 import { useLayout } from '../../state/layout';
 import type { LayoutSizes } from '../../state/layoutModel';
 import { snapshotSize } from '../../state/savedLayouts';
-import { EditorArea } from '../editor/EditorArea';
+import { EditorArea, GROUP_MIN } from '../editor/EditorArea';
 import { ActivityBar } from './ActivityBar';
 import { Region } from './Region';
 import { ZenShell } from './Zen';
@@ -48,10 +48,17 @@ interface Fit {
   panelAtRight: boolean;
 }
 
-/** O que cabe em `width` pixels, com as regiões pedidas. */
-function fitWorkbench(width: number, left: boolean, right: boolean, panelAtRight: boolean): Fit {
+/** O que cabe em `width` pixels, com as regiões pedidas e o editor em
+ * `groups` grupos. */
+function fitWorkbench(width: number, left: boolean, right: boolean, panelAtRight: boolean, groups: number): Fit {
+  const split = groups * GROUP_MIN + groups - 1;
+  const tiers = TIERS.map((tier) => ({
+    ...tier,
+    centerBottom: Math.max(tier.centerBottom, split),
+    editorRight: Math.max(tier.editorRight, split),
+  }));
   const need = (side: number, center: number, withRight: boolean) => (left ? side + 1 : 0) + (withRight ? side + 1 : 0) + center;
-  const result = (tier: (typeof TIERS)[number], showRight: boolean, atRight: boolean): Fit => ({
+  const result = (tier: (typeof tiers)[number], showRight: boolean, atRight: boolean): Fit => ({
     side: tier.side,
     center: atRight ? tier.editorRight + tier.panelRight + 1 : tier.centerBottom,
     editorRight: tier.editorRight,
@@ -60,12 +67,12 @@ function fitWorkbench(width: number, left: boolean, right: boolean, panelAtRight
     panelAtRight: atRight,
   });
   // Antes da primeira medida, nada é cortado.
-  if (width <= 0) return result(TIERS[0], right, panelAtRight);
-  for (const tier of TIERS) {
+  if (width <= 0) return result(tiers[0], right, panelAtRight);
+  for (const tier of tiers) {
     const center = panelAtRight ? tier.editorRight + tier.panelRight + 1 : tier.centerBottom;
     if (need(tier.side, center, right) <= width) return result(tier, right, panelAtRight);
   }
-  const tight = TIERS[1];
+  const tight = tiers[1];
   const centerAtRight = tight.editorRight + tight.panelRight + 1;
   if (need(tight.side, panelAtRight ? centerAtRight : tight.centerBottom, false) <= width) return result(tight, false, panelAtRight);
   return result(tight, false, false);
@@ -87,6 +94,7 @@ export function Workbench() {
   const zenShell = useLayout((s) => s.zenShell);
   const maximized = useLayout((s) => s.panelMaximized);
   const epoch = useLayout((s) => s.epoch);
+  const groups = useEditor((s) => s.groups.length);
   const { regions, bars, sizes } = live;
 
   const [width, setWidth] = useState(0);
@@ -102,7 +110,7 @@ export function Workbench() {
   const activity = zen ? 'hidden' : bars.activitybar;
   // No zen, a gaveta do shell fica embaixo do editor: o grupo do centro é
   // vertical, mesmo com o painel à direita no layout.
-  const fit = fitWorkbench(width, regions.left.visible, regions.right.visible, !zen && live.panelPosition === 'right');
+  const fit = fitWorkbench(width, regions.left.visible, regions.right.visible, !zen && live.panelPosition === 'right', groups);
   const show = { left: regions.left.visible, right: fit.showRight, panel: regions.panel.visible };
   const bottom = !fit.panelAtRight;
 
