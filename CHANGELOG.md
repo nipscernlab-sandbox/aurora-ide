@@ -82,6 +82,9 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
 - Um arquivo aberto que outro programa regravava como binário ficava vazio
   no editor, e o Ctrl+S apagava o conteúdo dele. Agora a aba mostra o aviso
   de arquivo binário.
+- As sugestões do assembly do SAPHO ensinavam a divisão do YANC 6.0
+  (`DIV x, NOP, QUO`), que o montador recusa. Agora mostram a sequência atual
+  de `DIV`, `MOD` e `F_DIV` e das leituras `QUO`, `REM` e `F_QUO` (#3).
 - Recomeçar um exercício dizia sempre `<módulo>.v`; agora diz o nome do
   arquivo do exercício.
 - Com a preferência Salvar ao trocar de aba ou de janela, sair do editor

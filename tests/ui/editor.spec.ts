@@ -84,3 +84,25 @@ test('o realce do C± aguenta a notação de Dirac', async ({ page, engine }) =>
   expect(await color(1, '#FROUND')).toBe(await color(0, '#NUBITS'));
   expect(await color(dirac.length + 3, 'float')).toBe(await color(2, 'float'));
 });
+
+// As sequências que o asmcomp monta: com outra quantidade de NOP, ele recusa o
+// arquivo.
+for (const [read, sequence] of [
+  ['QUO', 'DIV x; NOP; NOP; NOP; QUO.'],
+  ['REM', 'MOD x; NOP; NOP; NOP; REM.'],
+  ['F_QUO', 'F_DIV x; NOP; NOP; F_QUO.'],
+]) {
+  test(`a sugestão de ${read} no assembly mostra a sequência da divisão`, async ({ page, engine }) => {
+    engine.files.set(`${PROJECT}/divide.asm`, { content: '\n', modified: 1 });
+    await openProject(page);
+    await openFile(page, 'divide.asm');
+    await expect(tab(page, 'divide.asm')).toBeVisible();
+    await page.locator('.monaco-editor .view-lines').click();
+    await page.keyboard.type(read);
+    const suggestions = page.locator('.suggest-widget');
+    await expect(suggestions.locator('.monaco-list-row.focused')).toContainText(read);
+    // Com a lista aberta, abre a descrição.
+    await page.keyboard.press('Control+Space');
+    await expect(page.locator('.suggest-details')).toContainText(sequence);
+  });
+}

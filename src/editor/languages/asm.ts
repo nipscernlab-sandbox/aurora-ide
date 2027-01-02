@@ -7,10 +7,18 @@
  *
  * Conferido contra o YANC: aurora/vendor/yanc/Compilers/ASMComp/Sources/ASMComp.l,
  * APPComp/Sources/app.l e Compilers/common/isa.tsv (a tabela de referência da
- * ISA). Onde a AURORA e o YANC divergem vale o YANC, anotado no ponto. As
- * leituras da divisão (QUO, REM, F_QUO) são do YANC 6.0, em que DIV, MOD e
- * F_DIV levam três ciclos e o asmcomp recusa a divisão sem NOP e leitura
- * depois (docs/pipeln-and-division.md do YANC, seção 4).
+ * ISA). Onde a AURORA e o YANC divergem vale o YANC, anotado no ponto.
+ *
+ * A divisão (docs/design/pipeln-and-division.md do YANC, seção 4): DIV, MOD e
+ * F_DIV só começam a conta, e QUO, REM e F_QUO leem o resultado, com a
+ * quantidade certa de palavras entre os dois; o asmcomp recusa outra. Conferido
+ * no YANC 9.1, o do bundle, e no 10.0:
+ *  - DIV e MOD levam três palavras no meio, nas duas versões;
+ *  - F_DIV leva duas; no 10.0, três se o programa também tem DIV ou MOD;
+ *  - no 9.1 essas palavras são NOP; o 10.0 aceita ali outra instrução que não
+ *    desvie, não espere num link e não comece nem leia uma divisão;
+ *  - QUO, REM e F_QUO têm opcodes próprios (111 a 113) desde o 10.0. No 9.1
+ *    usam os de DIV, MOD e F_DIV, o que não muda nada para quem escreve.
  *
  * Só tipos do Monaco são importados: quem registra recebe o namespace pronto.
  */
@@ -102,12 +110,12 @@ const OPCODES: readonly Opcode[] = [
   ['S_ADD', 'none', 'Soma inteira com a pilha.'],
   ['MLT', 'data', 'Multiplicação inteira com a memória.'],
   ['S_MLT', 'none', 'Multiplicação inteira com a pilha.'],
-  ['DIV', 'data', 'Começa a divisão inteira com a memória; o quociente sai duas palavras depois: DIV x, NOP, QUO.'],
-  ['S_DIV', 'none', 'Começa a divisão inteira com a pilha: S_DIV, NOP, QUO.'],
-  ['QUO', 'none', 'Quociente da divisão de duas palavras antes (DIV x, NOP, QUO). Apelido de DIV, sem operando.'],
-  ['MOD', 'data', 'Começa o resto inteiro com a memória; o resto sai duas palavras depois: MOD x, NOP, REM.'],
-  ['S_MOD', 'none', 'Começa o resto inteiro com a pilha: S_MOD, NOP, REM.'],
-  ['REM', 'none', 'Resto da divisão de duas palavras antes (MOD x, NOP, REM). Apelido de MOD, sem operando.'],
+  ['DIV', 'data', 'Começa a divisão inteira com a memória; QUO lê o quociente quatro palavras depois: DIV x; NOP; NOP; NOP; QUO.'],
+  ['S_DIV', 'none', 'Começa a divisão inteira com a pilha; QUO lê o quociente quatro palavras depois: S_DIV; NOP; NOP; NOP; QUO.'],
+  ['QUO', 'none', 'Lê o quociente da DIV ou S_DIV de quatro palavras antes: DIV x; NOP; NOP; NOP; QUO. Opcode 111 desde o YANC 10.0.'],
+  ['MOD', 'data', 'Começa o resto inteiro com a memória; REM lê o resto quatro palavras depois: MOD x; NOP; NOP; NOP; REM.'],
+  ['S_MOD', 'none', 'Começa o resto inteiro com a pilha; REM lê o resto quatro palavras depois: S_MOD; NOP; NOP; NOP; REM.'],
+  ['REM', 'none', 'Lê o resto da MOD ou S_MOD de quatro palavras antes: MOD x; NOP; NOP; NOP; REM. Opcode 112 desde o YANC 10.0.'],
   ['SGN', 'data', 'Sinal, inteiro, com a memória.'],
   ['S_SGN', 'none', 'Sinal, inteiro, com a pilha.'],
   ['F_ADD', 'data', 'Soma float com a memória.'],
@@ -118,9 +126,9 @@ const OPCODES: readonly Opcode[] = [
   ['SF_SU2', 'none', 'Subtração float, pilha na entrada 2.'],
   ['F_MLT', 'data', 'Multiplicação float com a memória.'],
   ['SF_MLT', 'none', 'Multiplicação float com a pilha.'],
-  ['F_DIV', 'data', 'Começa a divisão float com a memória; o quociente sai duas palavras depois: F_DIV x, NOP, F_QUO.'],
-  ['SF_DIV', 'none', 'Começa a divisão float com a pilha: SF_DIV, NOP, F_QUO.'],
-  ['F_QUO', 'none', 'Quociente float da divisão de duas palavras antes (F_DIV x, NOP, F_QUO). Apelido de F_DIV, sem operando.'],
+  ['F_DIV', 'data', 'Começa a divisão float com a memória; F_QUO lê o quociente três palavras depois: F_DIV x; NOP; NOP; F_QUO. Desde o YANC 10.0, com três NOP se o programa também tem DIV ou MOD.'],
+  ['SF_DIV', 'none', 'Começa a divisão float com a pilha; F_QUO lê o quociente três palavras depois: SF_DIV; NOP; NOP; F_QUO. Desde o YANC 10.0, com três NOP se o programa também tem DIV ou MOD.'],
+  ['F_QUO', 'none', 'Lê o quociente da F_DIV ou SF_DIV de três palavras antes: F_DIV x; NOP; NOP; F_QUO. Desde o YANC 10.0, com três NOP se o programa também tem DIV ou MOD, e com opcode próprio, 113.'],
   ['F_SGN', 'data', 'Sinal, float, com a memória.'],
   ['SF_SGN', 'none', 'Sinal, float, com a pilha.'],
   ['F_SCL', 'data', 'Escala o float por 2^k, k da memória.'],
