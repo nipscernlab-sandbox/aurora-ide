@@ -79,6 +79,12 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
 - **Procurar atualizações**, com a aba das ferramentas da AURORA já aberta,
   só trazia a aba para a frente, sem procurar. Agora procura sempre, e
   voltar à aba não repete a busca.
+- A AURORA que vem no submódulo passa a ser a da `main` de 2 de janeiro de
+  2027, com as correções dela: um fonte Verilog ou VHDL em Windows-1252 entra
+  no projeto, simula e sintetiza, com um aviso; no Linux e no macOS, a
+  simulação rápida e a placa virtual funcionam numa pasta com espaço no nome;
+  no Linux, o cocotb roda no Verilator; e a placa virtual não termina mais com
+  `terminate called` no Windows.
 - Um arquivo aberto que outro programa regravava como binário ficava vazio
   no editor, e o Ctrl+S apagava o conteúdo dele. Agora a aba mostra o aviso
   de arquivo binário.
