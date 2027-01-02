@@ -169,6 +169,11 @@ testado.
 Ao falhar, o teste guarda em `test-results/` a gravação dos passos, que o
 `npx playwright show-trace` abre.
 
+Toda noite, o CI roda cada teste de `tests/app` e de `tests/ui` cinco vezes na
+`main`. Um teste que passa numa e falha noutra é instável: vira uma issue, e não
+uma nova tentativa. Para repetir aqui, `AURORA_TEST_REPEAT=5`; no GitHub, **Run
+workflow** na aba Actions, com o número de vezes.
+
 Antes de mandar uma mudança: `typecheck`, `clippy` sem aviso, `cargo test`
 e, se mexeu na interface, abrir o Studio e passar pelo que mudou.
 

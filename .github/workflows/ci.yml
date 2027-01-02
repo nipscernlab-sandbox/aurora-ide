@@ -16,6 +16,11 @@
 # - as dependências: nenhuma com aviso de segurança publicado, fora as
 #   exceções do osv-scanner.toml, cada uma com o motivo;
 # - os commits: nenhum com o Claude como autor ou co-autor.
+#
+# Toda noite ele roda na main com cada teste da janela e do navegador cinco
+# vezes, para achar os que só falham às vezes. Um desses vira uma issue. O
+# agendamento para sozinho depois de 60 dias sem mudança no repositório, regra
+# do GitHub: volta pela aba Actions.
 
 name: ci
 
@@ -23,13 +28,23 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # 3h17 em Brasília.
+    - cron: "17 6 * * *"
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: Quantas vezes rodar cada teste da janela e do navegador
+        type: number
+        default: 1
 
 permissions:
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
+  # Lido pelas configurações do Playwright.
+  AURORA_TEST_REPEAT: ${{ github.event_name == 'schedule' && 5 || inputs.repeat || 1 }}
 
 jobs:
   interface:
@@ -64,7 +79,7 @@ jobs:
   browser:
     name: interface no navegador
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -142,7 +157,7 @@ jobs:
   window:
     name: janela
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

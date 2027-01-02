@@ -16,5 +16,7 @@ export default defineConfig({
   // Sem repetir: um teste que só passa na segunda vez tem um defeito, nele ou
   // na IDE.
   retries: 0,
+  // A rodada noturna do CI repete cada teste, para achar os instáveis.
+  repeatEach: Number(process.env.AURORA_TEST_REPEAT || 1),
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
 });
