@@ -1,0 +1,12 @@
+{
+  "name": "",
+  "language": "cmm",
+  "nubits": 23,
+  "nbmant": 16,
+  "nbexpo": 6,
+  "nugain": 128,
+  "ndstac": null,
+  "sdepth": null,
+  "input_ports": 1,
+  "output_ports": 1
+}
