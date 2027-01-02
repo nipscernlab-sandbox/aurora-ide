@@ -39,9 +39,17 @@ export function Dialog({
   onSubmit?: () => void;
   wide?: boolean;
 }) {
+  // Sem um campo que pegue o foco, ele fica no diálogo: senão o Esc iria para
+  // o que está atrás, e o diálogo não fecharia.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!form.current?.contains(document.activeElement)) form.current?.focus();
+  }, []);
   return (
     <div className="dialog-overlay" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <form
+        ref={form}
+        tabIndex={-1}
         className={`dialog${wide ? ' dialog--wide' : ''}`}
         role="dialog"
         aria-label={title}

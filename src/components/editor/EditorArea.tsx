@@ -409,6 +409,9 @@ function EditorGroupView({ group, count }: { group: EditorGroup; count: number }
   );
 }
 
+/** A menor largura de um grupo do editor, em pixels CSS. */
+export const GROUP_MIN = 160;
+
 export function EditorArea() {
   const groups = useEditor((s) => s.groups);
   return (
@@ -417,7 +420,7 @@ export function EditorArea() {
         {groups.map((group, index) => (
           <Fragment key={group.id}>
             {index > 0 && <Separator className="resize-handle resize-handle--vertical" />}
-            <Panel id={group.id} minSize={160}>
+            <Panel id={group.id} minSize={GROUP_MIN}>
               <EditorGroupView group={group} count={groups.length} />
             </Panel>
           </Fragment>

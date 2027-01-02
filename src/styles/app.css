@@ -164,6 +164,9 @@ a {
 
 .resize-handle {
   position: relative;
+  /* Por cima dos dois vizinhos: sem isto, o duplo clique só pegava de um lado
+   * da linha. */
+  z-index: 1;
   background: var(--border);
   outline: none;
   transition: background var(--transition);
@@ -263,6 +266,26 @@ a {
   display: flex;
   align-items: center;
   height: 100%;
+}
+
+/* Com o zoom grande, os menus podem não caber nem sem o título: eles é que
+ * cedem, e não os botões da janela. */
+@media (max-width: 560px) {
+  .titlebar {
+    grid-template-columns: minmax(0, 1fr) 0 auto;
+  }
+
+  .titlebar__title {
+    visibility: hidden;
+  }
+
+  .titlebar .window-controls__button {
+    width: 34px;
+  }
+
+  .titlebar .menubar__item {
+    padding: 0 5px;
+  }
 }
 
 .titlebar__start {
@@ -429,7 +452,7 @@ a {
 
 .toolbar {
   grid-area: toolbar;
-  height: var(--h-toolbar);
+  min-height: var(--h-toolbar);
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -439,7 +462,12 @@ a {
   overflow: hidden;
 }
 
-/* Sem largura para os rótulos, só os ícones (Toolbar.tsx). */
+/* Sem largura para os rótulos, só os ícones (Toolbar.tsx). Se nem eles
+ * couberem, com o zoom grande, a barra ganha outra linha. */
+.toolbar--compact {
+  flex-wrap: wrap;
+}
+
 .toolbar--compact .tool-btn > span:not(.tool-btn__badge),
 .toolbar--compact .toolbar__target > span,
 .toolbar--compact .toolbar__running > span {
@@ -632,10 +660,15 @@ a {
   padding: var(--space-1) 0;
   background: var(--bg-0);
   border-right: 1px solid var(--border);
+  /* Numa janela baixa, os ícones se apertam e depois rolam. */
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .activitybar__item {
   position: relative;
+  flex: 0 1 auto;
+  min-height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -727,6 +760,45 @@ a {
    rola, mostrar barras de rolagem. Cada vista rola por dentro. */
 .region {
   overflow: hidden;
+  container: region / inline-size;
+}
+
+/* Numa região estreita, os botões descem para uma linha deles, em vez de
+ * tomar o lugar das abas ou de ficar cortados. */
+@container region (max-width: 240px) {
+  .region .panel__header,
+  .region .sidebar__header {
+    flex-wrap: wrap;
+    height: auto;
+  }
+
+  .region .panel__tabs {
+    flex: 1 0 100%;
+    height: 32px;
+  }
+
+  .region .panel__actions,
+  .region .sidebar__actions {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+
+  .region .sidebar__toolbar {
+    padding-inline: var(--space-1);
+  }
+
+  .region .segmented--full,
+  .region .segmented--full button {
+    min-width: 0;
+  }
+
+  .region .segmented--full button {
+    padding: 0 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 /* Os botões da vista entram no meio dos da região, como se fossem dela. */
@@ -1805,6 +1877,20 @@ body.is-dragging * {
 
 .statusbar__right {
   justify-content: flex-end;
+}
+
+/* Sem largura para tudo, sai primeiro o que já aparece em outro lugar, para
+ * os botões caberem. */
+@media (max-width: 900px) {
+  .statusbar .statusbar__item--extra {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .statusbar .statusbar__item--detail {
+    display: none;
+  }
 }
 
 .statusbar__item {
@@ -3471,6 +3557,10 @@ body.is-dragging * {
   width: min(640px, calc(100vw - 32px));
 }
 
+.dialog:focus {
+  outline: none;
+}
+
 .dialog__header {
   padding: var(--space-3) var(--space-4) 0;
   font-weight: 600;
@@ -5036,6 +5126,14 @@ body.is-dragging * {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* Numa região baixa, as boas-vindas rolam, em vez de passar por trás da
+ * caixa de texto. */
+.chat__body > .empty {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .chat__transcript {

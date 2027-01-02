@@ -76,6 +76,17 @@ as versões, o [SemVer](https://semver.org/lang/pt-BR/).
 
 ### Corrigido
 
+- Numa janela pequena com o zoom acima de 100%, nada mais some nem fica
+  cortado: as abas de uma região estreita, os modos do Explorador, os botões
+  da barra de status, a barra de ferramentas (que ganha outra linha), a barra
+  de atividades e, com 200%, o botão de fechar a janela. O texto de
+  boas-vindas do assistente rola, em vez de passar por trás da caixa de
+  texto. Com o editor dividido, a região da direita dá lugar antes de os
+  grupos ficarem sem espaço para as abas.
+- O duplo clique numa divisória, que volta ao tamanho do layout, só
+  funcionava de um lado da linha.
+- Um diálogo sem campo para digitar, como o do módulo de topo num projeto
+  sem módulos, não fechava com Esc.
 - **Procurar atualizações**, com a aba das ferramentas da AURORA já aberta,
   só trazia a aba para a frente, sem procurar. Agora procura sempre, e
   voltar à aba não repete a busca.
